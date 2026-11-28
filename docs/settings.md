@@ -34,5 +34,6 @@ options panel opens at a time. Use the image controls to resize it, and remove t
 to change the background colour. Colour changes preview and save as you choose them.
 Cards and native navigation headers
 keep their palette colours. Background settings are device-local and reset with settings.
+At 100% the whole background image fits on screen; sizes above 100% can crop its edges.
 
 Code: `src/lib/settings.ts` (types, defaults, parsing, reminder rules), `getAppSettings`/`saveAppSetting`/`resetAppSettings` in `src/lib/db.tsx`, UI in `src/screens/SettingsScreen.tsx`. To add a setting, extend `AppSettings`, `DEFAULT_SETTINGS`, the key map and `parseSettings`, add a test in `settings.test.ts`, then surface it in the screen.

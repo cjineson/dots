@@ -289,6 +289,7 @@ export default function SettingsScreen({
           </View>}
           {appearancePanel === 'image' && <View style={styles.backgroundOptions}>
             <Text style={styles.hint}>Backgrounds are softened with the selected palette for readability.</Text>
+            <Text style={styles.hint}>At 100% the whole image fits on screen. Larger sizes may crop the edges.</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Choose app background image"
               disabled={pickingBackground} onPress={() => void chooseBackgroundImage()} style={styles.backgroundButton}>
               <Text style={styles.rowText}>{pickingBackground ? 'Preparing image...' : settings.backgroundImage ? 'Change background image' : 'Choose background image'}</Text>

@@ -88,6 +88,26 @@ test('app background settings apply across screens and can be cleared', async ({
   await (await chooser).setFiles({ name: 'background.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
   const backgroundImage = page.getByTestId('app-background-image').filter({ visible: true }).locator('img');
   await expect.poll(() => backgroundImage.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([1024, 512]);
+  const imageView = page.getByTestId('app-background-image').filter({ visible: true });
+  await expect(imageView.locator('div').first()).toHaveCSS('background-size', 'contain');
+  await page.getByRole('button', { name: 'Make app background image smaller' }).click();
+  await expect(imageView).toHaveCSS('transform', 'matrix(0.9, 0, 0, 0.9, 0, 0)');
+  await expect(imageView.locator('div').first()).toHaveCSS('background-size', 'contain');
+  await page.getByRole('button', { name: 'Make app background image larger' }).click();
+  const portrait = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 600;
+    canvas.height = 1200;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#00FF00';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const replacement = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose app background image' }).click();
+  await (await replacement).setFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: Buffer.from(portrait, 'base64') });
+  await expect.poll(() => backgroundImage.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([512, 1024]);
+  await expect(imageView.locator('div').first()).toHaveCSS('background-size', 'contain');
   await expect(page.getByRole('button', { name: 'Choose app background colour' })).toBeDisabled();
   await page.getByRole('button', { name: 'Make app background image larger' }).click();
   await expect(page.getByText('Image size: 110%')).toBeVisible();

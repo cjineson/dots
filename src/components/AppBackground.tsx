@@ -18,7 +18,7 @@ export default function AppBackground({ colorOverride }: { colorOverride?: strin
   if (!backgroundColor && backgroundGradient === 'none' && !backgroundImage) return null;
   return (
     <View pointerEvents="none" testID="app-background" style={[StyleSheet.absoluteFill, { overflow: 'hidden', backgroundColor: backgroundColor ?? theme.colors.background }]}>
-      {backgroundImage && <Image testID="app-background-image" source={{ uri: backgroundImage }} resizeMode="cover"
+      {backgroundImage && <Image testID="app-background-image" source={{ uri: backgroundImage }} resizeMode="contain"
         style={[StyleSheet.absoluteFill, { transform: [{ scale: backgroundImageScale / 100 }] }]} />}
       {backgroundGradient !== 'none' && <LinearGradient testID="app-background-gradient" colors={GRADIENTS[backgroundGradient]} style={StyleSheet.absoluteFill} />}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.background, opacity: 0.7 }]} />
