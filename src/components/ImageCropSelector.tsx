@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Pressable, StyleSheet, Dimensions, PanResponder } from 'react-native';
+import { View, Pressable, StyleSheet, Image } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { ImageCrop } from '../types';
 
 type Props = {
+  uri: string;
   imageWidth: number;
   imageHeight: number;
   crop: ImageCrop | null;
@@ -13,7 +14,7 @@ type Props = {
 
 const MIN_SIZE = 30;
 
-export default function ImageCropSelector({ imageWidth, imageHeight, crop, onChange, onDone }: Props) {
+export default function ImageCropSelector({ uri, imageWidth, imageHeight, crop, onChange, onDone }: Props) {
   const [dragging, setDragging] = useState<'move' | 'resize-se' | 'resize-nw' | null>(null);
   const [startState, setStartState] = useState<{ x: number; y: number; crop: ImageCrop } | null>(null);
 
@@ -74,7 +75,7 @@ export default function ImageCropSelector({ imageWidth, imageHeight, crop, onCha
         onResponderRelease={handlePointerUp}
         onResponderTerminate={handlePointerUp}
       >
-        <View style={styles.imageBorder} />
+        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
 
         <View style={styles.cropAreaMask}>
           <View style={[styles.darkOverlay, { width: cropX, height: displayHeight }]} />

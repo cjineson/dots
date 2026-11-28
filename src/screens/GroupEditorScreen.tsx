@@ -268,6 +268,7 @@ export default function GroupEditorScreen({
               </Pressable>
             </View>
             <ImageCropSelector 
+              uri={image}
               imageWidth={imageRatio.ratio > 1 ? 1000 : 1000 / imageRatio.ratio}
               imageHeight={imageRatio.ratio > 1 ? 1000 * imageRatio.ratio : 1000}
               crop={imageCrop}
