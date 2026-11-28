@@ -13,14 +13,62 @@ test('dashboard loads and opens Settings', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('appearance toolbar keeps options mutually exclusive', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  const appearanceControls = page.getByTestId('appearance-toolbar').locator('[role="button"], [role="switch"]');
+  await expect(appearanceControls.nth(2)).toHaveAttribute('aria-label', 'App background image options');
+  await expect(appearanceControls.last()).toHaveAttribute('aria-label', 'High contrast');
+  await expect(page.getByRole('button', { name: 'Light theme' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Theme options' }).click();
+  await expect(page.getByRole('button', { name: 'Light theme' })).toBeVisible();
+  await page.getByRole('button', { name: 'Colour palette options' }).click();
+  await expect(page.getByRole('button', { name: 'Light theme' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Aqua palette' }).click();
+  await expect(page.getByRole('button', { name: 'Colour palette options' })).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: 'Theme options' }).click();
+  await page.getByRole('button', { name: 'Light theme' }).click();
+  await expect(page.getByRole('button', { name: 'Theme options' })).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('switch', { name: 'High contrast' }).click();
+  await expect(page.getByRole('switch', { name: 'High contrast' })).toBeChecked();
+  await page.getByRole('link', { name: 'Dashboard, back' }).click();
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await expect(page.getByRole('switch', { name: 'High contrast' })).toBeChecked();
+  await page.getByRole('button', { name: 'Colour palette options' }).click();
+  await expect(page.getByRole('button', { name: 'Aqua palette' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Theme options' }).click();
+  await expect(page.getByRole('button', { name: 'Light theme' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('app background settings apply across screens and can be cleared', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Settings' }).click();
   await expect(page.getByTestId('app-background')).toHaveCount(0);
-  await page.getByRole('button', { name: 'App background settings' }).click();
   await page.getByRole('button', { name: 'Choose app background colour' }).click();
+  await page.getByRole('radio', { name: 'Background White' }).click();
+  await expect(page.getByTestId('app-background').filter({ visible: true })).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const colourArea = page.getByTestId('colour-picker-area');
+  const areaBox = await colourArea.boundingBox();
+  if (!areaBox) throw new Error('Colour selector is not visible');
+  await colourArea.click({ position: { x: areaBox.width - 4, y: 4 } });
+  await expect.poll(() => page.getByLabel('App background colour hex').inputValue()).not.toBe('#FFFFFF');
+  const pickedColour = await page.getByLabel('App background colour hex').inputValue();
+  await expect(page.getByTestId('app-background').filter({ visible: true })).toHaveCSS('background-color',
+    `rgb(${parseInt(pickedColour.slice(1, 3), 16)}, ${parseInt(pickedColour.slice(3, 5), 16)}, ${parseInt(pickedColour.slice(5, 7), 16)})`);
+  await page.getByRole('button', { name: 'Done choosing app background colour' }).click();
+  await page.getByRole('button', { name: 'Choose app background colour' }).click();
+  await expect(page.getByLabel('App background colour hex')).toHaveValue(pickedColour);
   await page.getByLabel('App background colour hex').fill('#123456');
-  await page.getByRole('button', { name: 'Apply app background colour' }).click();
+  await expect(page.getByTestId('app-background').filter({ visible: true })).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+  await page.getByLabel('App background colour hex').fill('#123');
+  await expect(page.getByRole('alert')).toContainText('#RRGGBB');
+  await expect(page.getByTestId('app-background').filter({ visible: true })).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+  await page.getByRole('link', { name: 'Dashboard, back' }).click();
+  await expect(page.getByTestId('app-background').filter({ visible: true })).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await page.getByRole('button', { name: 'Choose app background colour' }).click();
+  await expect(page.getByLabel('App background colour hex')).toHaveValue('#123456');
+  await page.getByRole('button', { name: 'Done choosing app background colour' }).click();
   await expect(page.getByTestId('app-background').filter({ visible: true })).toHaveCSS('background-color', 'rgb(18, 52, 86)');
   await page.getByRole('button', { name: 'App background gradient options' }).click();
   await page.getByRole('button', { name: 'Warm background gradient' }).click();
@@ -54,7 +102,6 @@ test('app background settings apply across screens and can be cleared', async ({
   await expect(page.getByTestId('app-background-gradient').filter({ visible: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Open Settings' }).click();
-  await page.getByRole('button', { name: 'App background settings' }).click();
   await page.getByRole('button', { name: 'App background image options' }).click();
   await expect(page.getByText('Image size: 110%')).toBeVisible();
   await page.getByRole('button', { name: 'Reset app background image size' }).click();

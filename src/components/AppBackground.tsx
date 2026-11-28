@@ -11,8 +11,9 @@ const GRADIENTS: Record<Exclude<AppBackgroundGradient, 'none'>, readonly [string
   cool: ['transparent', '#3278FF'],
 };
 
-export default function AppBackground() {
-  const { backgroundColor, backgroundGradient, backgroundImage, backgroundImageScale } = useAppBackground();
+export default function AppBackground({ colorOverride }: { colorOverride?: string | null } = {}) {
+  const { backgroundColor: savedColor, backgroundGradient, backgroundImage, backgroundImageScale } = useAppBackground();
+  const backgroundColor = colorOverride === undefined ? savedColor : colorOverride;
   const theme = useTheme();
   if (!backgroundColor && backgroundGradient === 'none' && !backgroundImage) return null;
   return (

@@ -28,9 +28,11 @@ transfer and previewed merge, **Reset settings**, **Delete all setlists and song
 for snapshot choices and backup limitations.
 
 The background colour, image and gradient can be combined behind app screens. They are
-softened with the selected palette for readability. Expand **App background** to select
-colour, gradient and image options; use the image controls to resize it. Remove the image
-to change the background colour. Cards and native navigation headers
+softened with the selected palette for readability. The **Appearance** toolbar groups
+theme, palette, contrast, background colour, gradient and image controls; only one
+options panel opens at a time. Use the image controls to resize it, and remove the image
+to change the background colour. Colour changes preview and save as you choose them.
+Cards and native navigation headers
 keep their palette colours. Background settings are device-local and reset with settings.
 
 Code: `src/lib/settings.ts` (types, defaults, parsing, reminder rules), `getAppSettings`/`saveAppSetting`/`resetAppSettings` in `src/lib/db.tsx`, UI in `src/screens/SettingsScreen.tsx`. To add a setting, extend `AppSettings`, `DEFAULT_SETTINGS`, the key map and `parseSettings`, add a test in `settings.test.ts`, then surface it in the screen.

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
@@ -125,12 +125,32 @@ export default function SettingsScreen({
     );
 
   const [barSizeDraft, setBarSizeDraft] = useState<number | null>(null);
-  const [backgroundOpen, setBackgroundOpen] = useState(false);
-  const [backgroundPanel, setBackgroundPanel] = useState<'colour' | 'gradient' | 'image' | null>(null);
+  const [appearancePanel, setAppearancePanel] = useState<'theme' | 'palette' | 'colour' | 'gradient' | 'image' | null>(null);
   const [backgroundDraft, setBackgroundDraft] = useState(settings.backgroundColor ?? '');
+  const backgroundDraftRef = useRef(backgroundDraft);
+  const backgroundInteracting = useRef(false);
   const [adjustingBackground, setAdjustingBackground] = useState(false);
   const [pickingBackground, setPickingBackground] = useState(false);
-  useEffect(() => setBackgroundDraft(settings.backgroundColor ?? ''), [settings.backgroundColor]);
+  useEffect(() => {
+    backgroundDraftRef.current = settings.backgroundColor ?? '';
+    setBackgroundDraft(backgroundDraftRef.current);
+  }, [settings.backgroundColor]);
+
+  const saveBackgroundColour = (value: string) => {
+    if (value === '' || isGroupImageBackground(value)) {
+      onSettingChange('backgroundColor', value || null);
+    }
+  };
+  const changeBackgroundColour = (value: string) => {
+    backgroundDraftRef.current = value;
+    setBackgroundDraft(value);
+    if (!backgroundInteracting.current) saveBackgroundColour(value);
+  };
+  const interactWithBackgroundColour = (interacting: boolean) => {
+    backgroundInteracting.current = interacting;
+    setAdjustingBackground(interacting);
+    if (!interacting) saveBackgroundColour(backgroundDraftRef.current);
+  };
 
   const chooseBackgroundImage = async () => {
     setPickingBackground(true);
@@ -160,6 +180,7 @@ export default function SettingsScreen({
             accessibilityRole="button"
             accessibilityLabel={`${option.label} ${labelSuffix}`}
             accessibilityState={{ selected }}
+            aria-pressed={selected}
             onPress={() => onSelect(option.value)}
             style={[styles.segment, wrap && styles.segmentChip, selected && styles.segmentSelected]}
           >
@@ -178,8 +199,7 @@ export default function SettingsScreen({
     key:
       | 'keepAwake'
       | 'showPerformanceEditButton'
-      | 'showPerformanceSettingsButton'
-      | 'highContrast',
+      | 'showPerformanceSettingsButton',
   ) => (
     <View style={styles.row}>
       <View style={styles.rowBody}>
@@ -196,42 +216,39 @@ export default function SettingsScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
-      <AppBackground />
+      <AppBackground colorOverride={appearancePanel === 'colour' && (backgroundDraft === '' || isGroupImageBackground(backgroundDraft)) ? backgroundDraft || null : undefined} />
       <ScrollView contentContainerStyle={styles.content} scrollEnabled={!adjustingBackground} keyboardShouldPersistTaps="handled">
         <Text style={styles.sectionTitle}>Appearance</Text>
-        {renderSegments(THEME_OPTIONS, themePreference, onThemePreferenceChange, 'theme', true)}
-        <Text style={styles.label}>Colour palette</Text>
-        {renderSegments(
-          PALETTE_OPTIONS,
-          settings.palette,
-          (value) => onSettingChange('palette', value),
-          'palette',
-          true,
-        )}
-        <Text style={styles.hint}>Every palette follows the Dark/Light/System choice above.</Text>
-        {renderSwitch('High contrast', 'Stronger text and borders for dim or bright stages.', 'highContrast')}
-        <Pressable accessibilityRole="button" accessibilityLabel="App background settings"
-          accessibilityState={{ expanded: backgroundOpen }} aria-expanded={backgroundOpen}
-          onPress={() => { setBackgroundOpen(!backgroundOpen); setBackgroundPanel(null); }} style={styles.backgroundButton}>
-          <Text style={styles.rowText}>App background {backgroundOpen ? '−' : '+'}</Text>
-        </Pressable>
-        {backgroundOpen && <>
-          <Text style={styles.hint}>Choose a colour or image and add a gradient behind screens. The palette softens backgrounds for readability.</Text>
-          <View style={styles.backgroundToolbar}>
+          <View testID="appearance-toolbar" style={styles.backgroundToolbar}>
             {([
+              ['theme', 'theme-light-dark', 'Theme', 'Theme options'],
+              ['palette', 'palette', 'Palette', 'Colour palette options'],
               ['image', 'image', 'Image', 'App background image options'],
               ['colour', 'format-color-fill', 'Background', 'Choose app background colour'],
               ['gradient', 'gradient-vertical', 'Gradient', 'App background gradient options'],
+              ['contrast', 'contrast-circle', 'Contrast', 'High contrast'],
             ] as const).map(([panel, icon, label, accessibilityLabel]) => (
-              <Pressable key={panel} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+              <Pressable key={panel} accessibilityRole={panel === 'contrast' ? 'switch' : 'button'} accessibilityLabel={accessibilityLabel}
                 disabled={panel === 'colour' && !!settings.backgroundImage}
-                accessibilityState={{ expanded: backgroundPanel === panel, disabled: panel === 'colour' && !!settings.backgroundImage }} aria-expanded={backgroundPanel === panel}
+                accessibilityState={panel === 'contrast'
+                  ? { checked: settings.highContrast }
+                  : { expanded: appearancePanel === panel, disabled: panel === 'colour' && !!settings.backgroundImage }}
+                aria-expanded={panel === 'contrast' ? undefined : appearancePanel === panel}
+                aria-checked={panel === 'contrast' ? settings.highContrast : undefined}
                 accessibilityHint={panel === 'colour' && settings.backgroundImage ? 'Remove the background image to change the background colour.' : undefined}
                 onPress={() => {
-                  if (panel === 'colour') setBackgroundDraft(settings.backgroundColor ?? '');
-                  setBackgroundPanel(backgroundPanel === panel ? null : panel);
+                  if (panel === 'contrast') {
+                    setAppearancePanel(null);
+                    onSettingChange('highContrast', !settings.highContrast);
+                    return;
+                  }
+                  if (panel === 'colour') {
+                    backgroundDraftRef.current = settings.backgroundColor ?? '';
+                    setBackgroundDraft(backgroundDraftRef.current);
+                  }
+                  setAppearancePanel(appearancePanel === panel ? null : panel);
                 }} style={[styles.backgroundTool, panel === 'colour' && !!settings.backgroundImage && styles.backgroundToolDisabled]}>
-                <View style={[styles.backgroundToolIcon, backgroundPanel === panel && styles.backgroundToolSelected]}>
+                <View style={[styles.backgroundToolIcon, (panel === 'contrast' ? settings.highContrast : appearancePanel === panel) && styles.backgroundToolSelected]}>
                   <MaterialCommunityIcons name={icon} size={22} color={theme.colors.on_accent} />
                 </View>
                 <Text style={styles.backgroundToolLabel}>{label}</Text>
@@ -239,27 +256,39 @@ export default function SettingsScreen({
             ))}
           </View>
           {settings.backgroundImage && <Text style={styles.hint}>Remove the background image to change its background colour.</Text>}
-          {backgroundPanel === 'colour' && <View style={styles.backgroundOptions}>
-            <BackgroundColourControls value={backgroundDraft} onChange={setBackgroundDraft} onInteracting={setAdjustingBackground}
+          {appearancePanel === 'theme' && <View style={styles.backgroundOptions}>
+            <Text style={styles.label}>Theme</Text>
+            {renderSegments(THEME_OPTIONS, themePreference,
+              (value) => { onThemePreferenceChange(value); setAppearancePanel(null); }, 'theme', true)}
+          </View>}
+          {appearancePanel === 'palette' && <View style={styles.backgroundOptions}>
+            <Text style={styles.label}>Colour palette</Text>
+            {renderSegments(PALETTE_OPTIONS, settings.palette,
+              (value) => { onSettingChange('palette', value); setAppearancePanel(null); }, 'palette', true)}
+            <Text style={styles.hint}>Every palette follows the Dark/Light/System theme.</Text>
+          </View>}
+          {appearancePanel === 'colour' && <View style={styles.backgroundOptions}>
+            <BackgroundColourControls value={backgroundDraft} onChange={changeBackgroundColour} onInteracting={interactWithBackgroundColour}
               inputLabel="App background colour hex" />
             <View style={styles.segmentedWrap}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Apply app background colour"
+              <Pressable accessibilityRole="button" accessibilityLabel="Done choosing app background colour"
                 disabled={backgroundDraft !== '' && !isGroupImageBackground(backgroundDraft)} style={styles.backgroundButton}
-                onPress={() => { onSettingChange('backgroundColor', backgroundDraft || null); setBackgroundPanel(null); }}>
-                <Text style={styles.rowText}>Apply colour</Text>
+                onPress={() => setAppearancePanel(null)}>
+                <Text style={styles.rowText}>Done</Text>
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="Use palette background colour" style={styles.backgroundButton}
-                onPress={() => { onSettingChange('backgroundColor', null); setBackgroundDraft(''); setBackgroundPanel(null); }}>
+                onPress={() => { changeBackgroundColour(''); setAppearancePanel(null); }}>
                 <Text style={styles.rowText}>Use palette</Text>
               </Pressable>
             </View>
           </View>}
-          {backgroundPanel === 'gradient' && <View style={styles.backgroundOptions}>
+          {appearancePanel === 'gradient' && <View style={styles.backgroundOptions}>
             <Text style={styles.label}>Background gradient</Text>
             {renderSegments(BACKGROUND_GRADIENT_OPTIONS, settings.backgroundGradient,
-              (value) => { onSettingChange('backgroundGradient', value); setBackgroundPanel(null); }, 'background gradient', true)}
+              (value) => { onSettingChange('backgroundGradient', value); setAppearancePanel(null); }, 'background gradient', true)}
           </View>}
-          {backgroundPanel === 'image' && <View style={styles.backgroundOptions}>
+          {appearancePanel === 'image' && <View style={styles.backgroundOptions}>
+            <Text style={styles.hint}>Backgrounds are softened with the selected palette for readability.</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Choose app background image"
               disabled={pickingBackground} onPress={() => void chooseBackgroundImage()} style={styles.backgroundButton}>
               <Text style={styles.rowText}>{pickingBackground ? 'Preparing image...' : settings.backgroundImage ? 'Change background image' : 'Choose background image'}</Text>
@@ -288,8 +317,6 @@ export default function SettingsScreen({
               </Pressable>
             </>}
           </View>}
-        </>}
-
         <Text style={styles.sectionTitle}>Performance</Text>
         {renderSwitch('Keep screen awake', 'Stops the screen sleeping in Performance and Flow.', 'keepAwake')}
         {renderSwitch(
