@@ -260,28 +260,28 @@ export default function GroupEditorScreen({
                 </>}
               </View>
             </View>
-          {image && imagePanel && <View style={styles.optionPanel}>
+          {image && imagePanel === 'crop' && imageRatio && <View style={styles.optionPanel}>
+            <View style={styles.optionHeader}>
+              <Text style={styles.optionTitle}>Crop image</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close crop editor" onPress={() => setImagePanel(null)} style={styles.closeOptions}>
+                <MaterialCommunityIcons name="close" size={22} color={theme.colors.text_primary} />
+              </Pressable>
+            </View>
+            <ImageCropSelector 
+              imageWidth={imageRatio.ratio > 1 ? 1000 : 1000 / imageRatio.ratio}
+              imageHeight={imageRatio.ratio > 1 ? 1000 * imageRatio.ratio : 1000}
+              crop={imageCrop}
+              onChange={setImageCrop}
+              onDone={() => setImagePanel(null)}
+            />
+          </View>}
+          {image && (imagePanel === 'overlay' || imagePanel === 'gradient' || imagePanel === 'background') && <View style={styles.optionPanel}>
             <View style={styles.optionHeader}>
               <Text style={styles.optionTitle}>{imagePanel === 'overlay' ? 'Colour filters' : imagePanel === 'gradient' ? 'Gradient' : 'Background colour'}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Close image options" onPress={() => setImagePanel(null)} style={styles.closeOptions}>
                 <MaterialCommunityIcons name="close" size={22} color={theme.colors.text_primary} />
               </Pressable>
             </View>
-            {imagePanel === 'crop' && imageRatio && <View style={styles.cropPanel}>
-              <View style={styles.optionHeader}>
-                <Text style={styles.optionTitle}>Crop image</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="Close crop editor" onPress={() => setImagePanel(null)} style={styles.closeOptions}>
-                  <MaterialCommunityIcons name="close" size={22} color={theme.colors.text_primary} />
-                </Pressable>
-              </View>
-              <ImageCropSelector 
-                imageWidth={imageRatio.ratio > 1 ? 1000 : 1000 / imageRatio.ratio}
-                imageHeight={imageRatio.ratio > 1 ? 1000 * imageRatio.ratio : 1000}
-                crop={imageCrop}
-                onChange={setImageCrop}
-                onDone={() => setImagePanel(null)}
-              />
-            </View>}
             {imagePanel === 'overlay' && <View style={styles.sizeChoices}>
               {([['None', null], ['Warm', 'warm'], ['Cool', 'cool'], ['Rose', 'rose'], ['Violet', 'violet'], ['Green', 'green'], ['Sepia', 'sepia']] as const).map(([label, tint]) => (
                 <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: imageTint === tint }}
@@ -413,15 +413,6 @@ const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackg
     borderColor: 'transparent',
   },
   optionPanel: {
-    marginLeft: 32,
-    padding: 12,
-    gap: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.accent_highlight,
-    backgroundColor: backgroundSurfaceColor(theme.colors.surface_card, background),
-  },
-  cropPanel: {
     marginLeft: 32,
     padding: 12,
     gap: 10,
