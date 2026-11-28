@@ -8,7 +8,8 @@ import type { AppSettings } from './lib/settings';
 export type ThemePreference = 'system' | 'dark' | 'light';
 
 const ThemeContext = createContext<AppTheme>(darkTheme);
-const BackgroundContext = createContext<Pick<AppSettings, 'backgroundColor' | 'backgroundGradient' | 'backgroundImage' | 'backgroundImageScale'>>(DEFAULT_SETTINGS);
+type BackgroundSettings = Pick<AppSettings, 'backgroundColor' | 'backgroundGradient' | 'backgroundImage' | 'backgroundImageScale' | 'backgroundImageX' | 'backgroundImageY'>;
+const BackgroundContext = createContext<BackgroundSettings>(DEFAULT_SETTINGS);
 
 export function resolveTheme(
   preference: ThemePreference,
@@ -29,7 +30,7 @@ export function ThemeProvider({
   children,
 }: {
   value: AppTheme;
-  background: Pick<AppSettings, 'backgroundColor' | 'backgroundGradient' | 'backgroundImage' | 'backgroundImageScale'>;
+  background: BackgroundSettings;
   children: React.ReactNode;
 }) {
   return <ThemeContext.Provider value={value}><BackgroundContext.Provider value={background}>{children}</BackgroundContext.Provider></ThemeContext.Provider>;

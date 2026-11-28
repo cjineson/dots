@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   Alert,
@@ -27,7 +27,7 @@ import SongSearchPanel from '../components/SongSearchPanel';
 import SongTags from '../components/SongTags';
 import { useTheme } from '../themeContext';
 import { TAG_COLORS } from '../lib/cueDocument';
-import { groupImageBackgroundTextColor } from '../lib/groupDetails';
+import { DEFAULT_GROUP_IMAGE_HEIGHT, groupImageBackgroundTextColor } from '../lib/groupDetails';
 import AppBackground from '../components/AppBackground';
 import { hasMapTarget, openInMaps } from '../lib/maps';
 import { NOTE_ICON, SONG_ICON } from '../lib/noteTitle';
@@ -47,6 +47,7 @@ import type {
 
 // Picker source id for the standalone Songs list, which is not a setlist.
 const STANDALONE_SOURCE = 'standalone-songs';
+const GROUP_DETAILS_PADDING = 12;
 
 type DashboardScreenProps = {
   setlists: SetlistWithSongs[];
@@ -80,6 +81,38 @@ type DashboardScreenProps = {
   backupReminder?: boolean;
   onSnoozeBackupReminder?: (days: number) => void;
 };
+
+function GroupDetails({ group, collapsed, styles }: {
+  group: SetlistGroup;
+  collapsed: boolean;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const [dimensions, setDimensions] = useState<{ uri: string; ratio: number } | null>(null);
+  const handleDimensions = useCallback((uri: string, width: number, height: number) => {
+    setDimensions({ uri, ratio: width / height });
+  }, []);
+  const imageWidth = group.image && dimensions?.uri === group.image
+    ? Math.min(group.image_width ?? Infinity, (group.image_height ?? DEFAULT_GROUP_IMAGE_HEIGHT) * dimensions.ratio)
+    : null;
+  const alignment = group.image_alignment === 'left' ? 'flex-start' : group.image_alignment === 'right' ? 'flex-end' : 'center';
+
+  return (
+    <View testID="group-details-area" style={styles.groupDetailsArea}>
+      <View testID="group-details-card" style={[
+        styles.groupDetails,
+        imageWidth !== null && { width: imageWidth + GROUP_DETAILS_PADDING * 2, maxWidth: '100%', alignSelf: alignment },
+        group.image && group.image_background ? { backgroundColor: group.image_background } : null,
+      ]}>
+        {group.image && <View style={styles.groupImageContainer}>
+          <GroupImage uri={group.image} width={group.image_width} height={group.image_height}
+            alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient}
+            accessibilityLabel={`${group.name} group image`} onDimensions={handleDimensions} />
+        </View>}
+        {!collapsed && group.description && <Text style={[styles.groupDescription, group.image && group.image_background ? { color: groupImageBackgroundTextColor(group.image_background) } : null]}>{group.description}</Text>}
+      </View>
+    </View>
+  );
+}
 
 export default function DashboardScreen({
   setlists,
@@ -996,14 +1029,7 @@ export default function DashboardScreen({
                     </Pressable>
                   </View>
                   {(group.image || (!collapsed && group.description)) && (
-                    <View style={[styles.groupDetails, group.image && group.image_background ? { backgroundColor: group.image_background } : null]}>
-                      {group.image && <View style={styles.groupImageContainer}>
-                        <GroupImage uri={group.image} width={group.image_width} height={group.image_height}
-                          alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient}
-                          accessibilityLabel={`${group.name} group image`} />
-                      </View>}
-                      {!collapsed && group.description && <Text style={[styles.groupDescription, group.image && group.image_background ? { color: groupImageBackgroundTextColor(group.image_background) } : null]}>{group.description}</Text>}
-                    </View>
+                    <GroupDetails group={group} collapsed={collapsed} styles={styles} />
                   )}
                 </View>
               );
@@ -1501,11 +1527,13 @@ const createStyles = (theme: AppTheme, screenWidth: number) => StyleSheet.create
     alignItems: 'center',
     justifyContent: 'center',
   },
-  groupDetails: {
+  groupDetailsArea: {
     marginLeft: 32,
     marginRight: 24,
     marginBottom: 8,
-    padding: 12,
+  },
+  groupDetails: {
+    padding: GROUP_DETAILS_PADDING,
     gap: 10,
     borderRadius: 10,
     backgroundColor: theme.colors.surface_card,

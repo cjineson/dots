@@ -75,8 +75,8 @@ test('app background settings apply across screens and can be cleared', async ({
   await expect(page.getByTestId('app-background-gradient').filter({ visible: true })).toBeVisible();
   const data = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = 1200;
-    canvas.height = 600;
+    canvas.width = 3600;
+    canvas.height = 1800;
     const context = canvas.getContext('2d')!;
     context.fillStyle = '#FF0000';
     context.fillRect(0, 0, canvas.width, canvas.height);
@@ -87,7 +87,7 @@ test('app background settings apply across screens and can be cleared', async ({
   await page.getByRole('button', { name: 'Choose app background image' }).click();
   await (await chooser).setFiles({ name: 'background.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
   const backgroundImage = page.getByTestId('app-background-image').filter({ visible: true }).locator('img');
-  await expect.poll(() => backgroundImage.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([1024, 512]);
+  await expect.poll(() => backgroundImage.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([3072, 1536]);
   const imageView = page.getByTestId('app-background-image').filter({ visible: true });
   await expect(imageView.locator('div').first()).toHaveCSS('background-size', 'contain');
   await page.getByRole('button', { name: 'Make app background image smaller' }).click();
@@ -106,26 +106,79 @@ test('app background settings apply across screens and can be cleared', async ({
   const replacement = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose app background image' }).click();
   await (await replacement).setFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: Buffer.from(portrait, 'base64') });
-  await expect.poll(() => backgroundImage.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([512, 1024]);
+  await expect.poll(() => backgroundImage.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([600, 1200]);
   await expect(imageView.locator('div').first()).toHaveCSS('background-size', 'contain');
   await expect(page.getByRole('button', { name: 'Choose app background colour' })).toBeDisabled();
   await page.getByRole('button', { name: 'Make app background image larger' }).click();
   await expect(page.getByText('Image size: 110%')).toBeVisible();
   await expect(page.getByTestId('app-background-image').filter({ visible: true })).toHaveCSS('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)');
+  await page.getByRole('button', { name: 'Move app background image right' }).click();
+  await page.getByRole('button', { name: 'Move app background image down' }).click();
+  const preview = page.getByTestId('app-background-preview');
+  await preview.scrollIntoViewIfNeeded();
+  const previewBox = await preview.boundingBox();
+  if (!previewBox) throw new Error('Background preview is not visible');
+  await page.mouse.move(previewBox.x + previewBox.width / 2, previewBox.y + previewBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(previewBox.x + previewBox.width * 0.65, previewBox.y + previewBox.height * 0.4, { steps: 5 });
+  await page.mouse.up();
+  const imagePosition = async (testId: string) => page.getByTestId(testId).filter({ visible: true }).evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const matrix = new DOMMatrix(getComputedStyle(element).transform);
+    return [matrix.e / (rect.width / matrix.a) * 100, matrix.f / (rect.height / matrix.d) * 100];
+  });
+  await expect.poll(async () => Math.abs((await imagePosition('app-background-preview-image'))[0] - 20)).toBeLessThan(1.5);
+  await expect.poll(async () => (await imagePosition('app-background-preview-image'))[1]).toBeCloseTo(-5, 0);
+  await expect.poll(async () => Math.abs((await imagePosition('app-background-preview-image'))[0] - (await imagePosition('app-background-image'))[0])).toBeLessThan(0.25);
+  for (const viewport of [{ width: 1024, height: 1366 }, { width: 1366, height: 1024 }]) {
+    await page.setViewportSize(viewport);
+    await expect.poll(async () => {
+      const screen = (await page.getByTestId('app-background').filter({ visible: true }).boundingBox())!;
+      const previewBounds = (await preview.boundingBox())!;
+      return previewBounds.width / previewBounds.height - screen.width / screen.height;
+    }).toBeCloseTo(0, 1);
+    await expect.poll(async () => Math.abs((await imagePosition('app-background-preview-image'))[0] - (await imagePosition('app-background-image'))[0])).toBeLessThan(0.25);
+    await expect.poll(async () => Math.abs((await imagePosition('app-background-preview-image'))[1] - (await imagePosition('app-background-image'))[1])).toBeLessThan(0.25);
+  }
+  await page.setViewportSize({ width: 420, height: 860 });
   await page.getByRole('link', { name: 'Dashboard, back' }).click();
   await expect(page.getByRole('button', { name: 'Open Settings' })).toBeVisible();
   await expect(page.getByTestId('app-background').filter({ visible: true })).toHaveCSS('background-color', 'rgb(18, 52, 86)');
   await expect(page.getByTestId('app-background-image').filter({ visible: true })).toBeVisible();
-  await expect(page.getByTestId('app-background-image').filter({ visible: true })).toHaveCSS('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)');
+  await expect.poll(async () => Math.abs((await imagePosition('app-background-image'))[0] - 20)).toBeLessThan(1.5);
+  await expect.poll(async () => (await imagePosition('app-background-image'))[1]).toBeCloseTo(-5, 0);
   await page.getByRole('button', { name: 'Create a group', exact: true }).click({ force: true });
   await expect(page.getByLabel('Group name')).toBeVisible();
   await expect(page.getByTestId('app-background-gradient').filter({ visible: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByLabel('Group name').fill('Background group');
+  const groupChooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Load image' }).click();
+  await (await groupChooser).setFiles({ name: 'group.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
+  await expect(page.getByLabel('Group image preview')).toBeVisible();
+  await page.getByRole('button', { name: 'Create group' }).click();
+  const detailsArea = page.getByTestId('group-details-area');
+  const detailsCard = page.getByTestId('group-details-card');
+  await expect(detailsArea).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(page.getByTestId('app-background-image').filter({ visible: true })).toBeVisible();
+  await expect.poll(async () => (await detailsArea.boundingBox())!.width - (await detailsCard.boundingBox())!.width).toBeGreaterThan(1);
   await page.getByRole('button', { name: 'Open Settings' }).click();
   await page.getByRole('button', { name: 'App background image options' }).click();
   await expect(page.getByText('Image size: 110%')).toBeVisible();
-  await page.getByRole('button', { name: 'Reset app background image size' }).click();
+  await expect.poll(async () => Math.abs((await imagePosition('app-background-preview-image'))[0] - 20)).toBeLessThan(1.5);
+  await preview.scrollIntoViewIfNeeded();
+  const touchBox = await preview.boundingBox();
+  if (!touchBox) throw new Error('Background preview is not visible');
+  const touch = await page.context().newCDPSession(page);
+  const touchX = touchBox.x + touchBox.width / 2;
+  const touchY = touchBox.y + touchBox.height / 2;
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: touchX, y: touchY }] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: touchX, y: touchY + touchBox.height * 0.1 }] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch.detach();
+  await expect.poll(async () => (await imagePosition('app-background-preview-image'))[1]).toBeCloseTo(5, 0);
+  await page.getByRole('button', { name: 'Reset app background image size and position' }).click();
   await expect(page.getByText('Image size: 100%')).toBeVisible();
+  await expect(page.getByTestId('app-background-image').filter({ visible: true })).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
   await page.getByRole('button', { name: 'Remove app background image' }).click();
   await expect(page.getByRole('button', { name: 'Choose app background colour' })).toBeEnabled();
   await page.getByRole('button', { name: 'App background gradient options' }).click();
@@ -302,7 +355,14 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await expect(dashboardImage.getByTestId('group-image-gradient')).toBeVisible();
   await expect(dashboardContainer).toHaveCSS('background-color', 'rgb(171, 205, 239)');
   await expect(dashboardContainer.getByText('Ready for the stage')).toHaveCSS('color', 'rgb(0, 0, 0)');
-  expect((await dashboardContainer.boundingBox())!.width).toBeGreaterThan(width);
+  const detailsArea = page.getByTestId('group-details-area');
+  await expect(detailsArea).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect.poll(async () => (await dashboardContainer.boundingBox())!.width).toBeCloseTo(width + 24, 0);
+  await expect.poll(async () => {
+    const card = (await dashboardContainer.boundingBox())!;
+    const area = (await detailsArea.boundingBox())!;
+    return Math.abs(card.x + card.width - area.x - area.width);
+  }).toBeLessThan(1);
   await page.getByRole('button', { name: 'Collapse The Band group' }).click();
   await expect(dashboardImage).toBeVisible();
   await expect(dashboardImage).toHaveCSS('height', `${height}px`);
@@ -348,6 +408,7 @@ test('group images are optimized and display dimensions can be adjusted', async 
   expect(imageBox.x).toBeGreaterThanOrEqual(dashboardBox.x + 11);
   expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(dashboardBox.x + dashboardBox.width - 11);
   expect(dashboardBox.x + dashboardBox.width).toBeLessThanOrEqual(420 - 24);
+  expect(dashboardBox.width).toBeCloseTo(imageBox.width + 24, 0);
   await page.getByRole('button', { name: 'Edit The Band group' }).click();
   await page.getByRole('button', { name: 'Background colour' }).click();
   await expect(page.getByRole('radio', { name: 'Background White' })).toBeChecked();
@@ -360,9 +421,46 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await expect(page.getByLabel('Group image preview').getByTestId('group-image-gradient')).toHaveCount(0);
   await page.getByRole('button', { name: 'Background colour' }).click();
   await page.getByRole('radio', { name: 'Background Black' }).click();
+  await page.getByRole('radio', { name: 'Left' }).click();
   await page.getByRole('button', { name: 'Save group' }).click();
   await expect(dashboardContainer).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await expect(dashboardContainer.getByText('Ready for the stage')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect.poll(async () => Math.abs((await dashboardContainer.boundingBox())!.x - (await detailsArea.boundingBox())!.x)).toBeLessThan(1);
+  await page.getByRole('button', { name: 'Edit The Band group' }).click();
+  await page.getByRole('radio', { name: 'Centre' }).click();
+  await page.getByRole('button', { name: 'Save group' }).click();
+  await expect.poll(async () => {
+    const card = (await dashboardContainer.boundingBox())!;
+    const area = (await detailsArea.boundingBox())!;
+    return Math.abs(card.x + card.width / 2 - area.x - area.width / 2);
+  }).toBeLessThan(1);
+});
+
+test('a full-width group image keeps the dashboard inset', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Create a group', exact: true }).click({ force: true });
+  await page.getByLabel('Group name').fill('Wide group');
+  await page.getByLabel('Group description').fill('Wide description');
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 300;
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Load image' }).click();
+  await (await chooser).setFiles({ name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
+  await expect(page.getByLabel('Group image preview')).toBeVisible();
+  await page.getByRole('button', { name: 'Create group' }).click();
+  const area = page.getByTestId('group-details-area');
+  const card = page.getByTestId('group-details-card');
+  await expect.poll(async () => (await card.boundingBox())!.width).toBeCloseTo((await area.boundingBox())!.width, 0);
+  const box = (await card.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(420 - 24);
+  await page.setViewportSize({ width: 720, height: 860 });
+  await expect.poll(async () => (await card.boundingBox())!.width).toBeCloseTo(624, 0);
+  await page.setViewportSize({ width: 320, height: 860 });
+  await expect.poll(async () => (await card.boundingBox())!.width).toBeCloseTo((await area.boundingBox())!.width, 0);
 });
 
 test('snapshot import previews and merges a changed song', async ({ page }) => {

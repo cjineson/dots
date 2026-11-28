@@ -7,8 +7,9 @@ All settings are saved on-device in the SQLite `app_settings` key/value table. R
 | Theme (Dark / Light / System) | `theme_preference` | dark | System follows the OS scheme |
 | App background colour | `background_color` | palette | Optional custom `#RRGGBB` colour |
 | App background gradient | `background_gradient` | none | Optional dark, light, warm or cool gradient |
-| App background image | `background_image` | none | Local image, limited to 1024 px on its longest side |
+| App background image | `background_image` | none | Local image, limited to 3072 px on its longest side and 20 MiB encoded |
 | App background image size | `background_image_scale` | 100% | Display scale from 25% to 200%; does not change the stored image |
+| App background image position | `background_image_x`, `background_image_y` | centred | Offset as a percentage of the screen width and height |
 | High contrast | `high_contrast` | off | Pure black/white surfaces, strong borders, brighter accent |
 | Keep screen awake | `keep_awake` | on | Performance and Flow only |
 | Show song position | `show_position` | on | "3 of 12" in the Performance header |
@@ -30,10 +31,12 @@ for snapshot choices and backup limitations.
 The background colour, image and gradient can be combined behind app screens. They are
 softened with the selected palette for readability. The **Appearance** toolbar groups
 theme, palette, contrast, background colour, gradient and image controls; only one
-options panel opens at a time. Use the image controls to resize it, and remove the image
+options panel opens at a time. Drag the image preview or use its arrows to position the
+background; use +/− to resize it and Reset to centre it at 100%. Remove the image
 to change the background colour. Colour changes preview and save as you choose them.
 Cards and native navigation headers
 keep their palette colours. Background settings are device-local and reset with settings.
-At 100% the whole background image fits on screen; sizes above 100% can crop its edges.
+When centred at 100% the whole background image fits on screen; moving or enlarging it
+can crop its edges.
 
 Code: `src/lib/settings.ts` (types, defaults, parsing, reminder rules), `getAppSettings`/`saveAppSetting`/`resetAppSettings` in `src/lib/db.tsx`, UI in `src/screens/SettingsScreen.tsx`. To add a setting, extend `AppSettings`, `DEFAULT_SETTINGS`, the key map and `parseSettings`, add a test in `settings.test.ts`, then surface it in the screen.

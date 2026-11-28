@@ -10,6 +10,7 @@ export type AppBackgroundGradient = 'none' | 'dark' | 'light' | 'warm' | 'cool';
 export const MIN_BAR_SIZE = 16;
 export const MAX_BAR_SIZE = 92;
 export const BAR_SIZE_STEP = 2;
+export const MAX_APP_BACKGROUND_IMAGE_SIZE = 3072;
 
 // Earlier versions stored named sizes.
 const LEGACY_BAR_SIZES: Record<string, BarSize> = {
@@ -32,6 +33,8 @@ export type AppSettings = {
   backgroundGradient: AppBackgroundGradient;
   backgroundImage: string | null;
   backgroundImageScale: number;
+  backgroundImageX: number;
+  backgroundImageY: number;
   autoScrollSpeed: number;
   barSize: BarSize;
   lastExportAt: string | null;
@@ -58,6 +61,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   backgroundGradient: 'none',
   backgroundImage: null,
   backgroundImageScale: 100,
+  backgroundImageX: 0,
+  backgroundImageY: 0,
   autoScrollSpeed: 40,
   barSize: 60,
   lastExportAt: null,
@@ -89,6 +94,8 @@ const SETTING_KEYS = {
   backgroundGradient: 'background_gradient',
   backgroundImage: 'background_image',
   backgroundImageScale: 'background_image_scale',
+  backgroundImageX: 'background_image_x',
+  backgroundImageY: 'background_image_y',
   autoScrollSpeed: 'auto_scroll_speed',
   barSize: 'bar_size',
   lastExportAt: 'last_export_at',
@@ -101,6 +108,10 @@ export function settingStorageKey(key: keyof AppSettings) {
 
 export function clampAutoScrollSpeed(speed: number) {
   return Math.max(MIN_AUTO_SCROLL_SPEED, Math.min(MAX_AUTO_SCROLL_SPEED, speed));
+}
+
+export function clampBackgroundImagePosition(position: number) {
+  return Math.round(Math.max(-100, Math.min(100, position)) * 10) / 10;
 }
 
 const parseBoolean = (raw: string | undefined, fallback: boolean) =>
@@ -138,6 +149,8 @@ export function parseSettings(raw: Record<string, string>): AppSettings {
     backgroundGradient: (['dark', 'light', 'warm', 'cool'] as const).find((value) => value === raw[SETTING_KEYS.backgroundGradient]) ?? 'none',
     backgroundImage: isGroupImage(raw[SETTING_KEYS.backgroundImage]) ? raw[SETTING_KEYS.backgroundImage] : null,
     backgroundImageScale: parseNumber(raw[SETTING_KEYS.backgroundImageScale], 100, (value) => Math.round(Math.max(25, Math.min(200, value)))),
+    backgroundImageX: parseNumber(raw[SETTING_KEYS.backgroundImageX], 0, clampBackgroundImagePosition),
+    backgroundImageY: parseNumber(raw[SETTING_KEYS.backgroundImageY], 0, clampBackgroundImagePosition),
     autoScrollSpeed: parseNumber(
       raw[SETTING_KEYS.autoScrollSpeed],
       DEFAULT_SETTINGS.autoScrollSpeed,

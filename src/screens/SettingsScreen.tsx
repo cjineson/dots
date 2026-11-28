@@ -11,7 +11,9 @@ import {
   Switch,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
+import type { GestureResponderEvent } from 'react-native';
 
 import FontSizeZoomControl from '../components/FontSizeZoomControl';
 import AppBackground from '../components/AppBackground';
@@ -24,8 +26,10 @@ import { DEFAULT_TAG_SIZE, MAX_TAG_SIZE, MIN_TAG_SIZE, TAG_SIZE_STEP } from '../
 import {
   AUTO_SCROLL_SLIDER_CURVE,
   AUTO_SCROLL_SPEED_STEP,
+  MAX_APP_BACKGROUND_IMAGE_SIZE,
   MAX_AUTO_SCROLL_SPEED,
   MIN_AUTO_SCROLL_SPEED,
+  clampBackgroundImagePosition,
 } from '../lib/settings';
 import { BAR_SIZE_STEP, MAX_BAR_SIZE, MIN_BAR_SIZE } from '../lib/settings';
 import type { AppBackgroundGradient, AppSettings, SwipeMode } from '../lib/settings';
@@ -90,6 +94,7 @@ export default function SettingsScreen({
   hasData,
 }: SettingsScreenProps) {
   const theme = useTheme();
+  const windowSize = useWindowDimensions();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const buildInfo = readBuildInfo(Constants.expoConfig);
   const builtAtLabel = formatBuildTime(buildInfo.builtAt);
@@ -131,6 +136,11 @@ export default function SettingsScreen({
   const backgroundInteracting = useRef(false);
   const [adjustingBackground, setAdjustingBackground] = useState(false);
   const [pickingBackground, setPickingBackground] = useState(false);
+  const [backgroundPositionDraft, setBackgroundPositionDraft] = useState<{ x: number; y: number } | null>(null);
+  const backgroundPositionRef = useRef<{ x: number; y: number } | null>(null);
+  const backgroundDrag = useRef<{ pageX: number; pageY: number; x: number; y: number; width: number; height: number } | null>(null);
+  const [previewSize, setPreviewSize] = useState({ width: 0, height: 0 });
+  const [screenSize, setScreenSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
     backgroundDraftRef.current = settings.backgroundColor ?? '';
     setBackgroundDraft(backgroundDraftRef.current);
@@ -156,13 +166,40 @@ export default function SettingsScreen({
     setPickingBackground(true);
     try {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-      if (!result.canceled) onSettingChange('backgroundImage', await prepareEmbeddedImage(result.assets[0]));
+      if (!result.canceled) onSettingChange('backgroundImage', await prepareEmbeddedImage(result.assets[0], MAX_APP_BACKGROUND_IMAGE_SIZE));
     } catch (error) {
       Alert.alert('Could not set background image', error instanceof Error ? error.message : 'An unexpected error occurred.');
     } finally {
       setPickingBackground(false);
     }
   };
+
+  const moveBackground = (event: GestureResponderEvent) => {
+    const start = backgroundDrag.current;
+    if (!start || !start.width || !start.height) return;
+    const position = {
+      x: clampBackgroundImagePosition(start.x + (event.nativeEvent.pageX - start.pageX) / start.width * 100),
+      y: clampBackgroundImagePosition(start.y + (event.nativeEvent.pageY - start.pageY) / start.height * 100),
+    };
+    backgroundPositionRef.current = position;
+    setBackgroundPositionDraft(position);
+  };
+  const finishMovingBackground = () => {
+    const position = backgroundPositionRef.current;
+    backgroundDrag.current = null;
+    backgroundPositionRef.current = null;
+    if (position) {
+      onSettingChange('backgroundImageX', position.x);
+      onSettingChange('backgroundImageY', position.y);
+    }
+    setBackgroundPositionDraft(null);
+    setAdjustingBackground(false);
+  };
+  const nudgeBackground = (axis: 'backgroundImageX' | 'backgroundImageY', delta: number) =>
+    onSettingChange(axis, clampBackgroundImagePosition(settings[axis] + delta));
+  const screenWidth = screenSize.width || windowSize.width;
+  const screenHeight = screenSize.height || windowSize.height;
+  const previewWidth = Math.min(180, 240 * screenWidth / Math.max(1, screenHeight));
 
   const renderSegments = <T extends string>(
     options: Array<{ value: T; label: string }>,
@@ -215,8 +252,12 @@ export default function SettingsScreen({
   );
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <AppBackground colorOverride={appearancePanel === 'colour' && (backgroundDraft === '' || isGroupImageBackground(backgroundDraft)) ? backgroundDraft || null : undefined} />
+    <SafeAreaView style={styles.screen} onLayout={(event) => {
+      const { width, height } = event.nativeEvent.layout;
+      setScreenSize((current) => current.width === width && current.height === height ? current : { width, height });
+    }}>
+      <AppBackground colorOverride={appearancePanel === 'colour' && (backgroundDraft === '' || isGroupImageBackground(backgroundDraft)) ? backgroundDraft || null : undefined}
+        positionOverride={backgroundPositionDraft ?? undefined} />
       <ScrollView contentContainerStyle={styles.content} scrollEnabled={!adjustingBackground} keyboardShouldPersistTaps="handled">
         <Text style={styles.sectionTitle}>Appearance</Text>
           <View testID="appearance-toolbar" style={styles.backgroundToolbar}>
@@ -289,28 +330,55 @@ export default function SettingsScreen({
           </View>}
           {appearancePanel === 'image' && <View style={styles.backgroundOptions}>
             <Text style={styles.hint}>Backgrounds are softened with the selected palette for readability.</Text>
-            <Text style={styles.hint}>At 100% the whole image fits on screen. Larger sizes may crop the edges.</Text>
+            <Text style={styles.hint}>Centred at 100%, the whole image fits. Moving or enlarging it may crop the edges.</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Choose app background image"
               disabled={pickingBackground} onPress={() => void chooseBackgroundImage()} style={styles.backgroundButton}>
               <Text style={styles.rowText}>{pickingBackground ? 'Preparing image...' : settings.backgroundImage ? 'Change background image' : 'Choose background image'}</Text>
             </Pressable>
             {settings.backgroundImage && <>
+              <Text style={styles.hint}>Drag the preview or use the arrows to move the image.</Text>
+              <View testID="app-background-preview" accessibilityRole="image" accessibilityLabel="App background image preview"
+                accessibilityHint="Drag the preview or use the directional buttons."
+                onLayout={(event) => setPreviewSize(event.nativeEvent.layout)}
+                onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true}
+                onResponderTerminationRequest={() => false}
+                onResponderGrant={(event) => {
+                  backgroundDrag.current = { pageX: event.nativeEvent.pageX, pageY: event.nativeEvent.pageY,
+                    x: settings.backgroundImageX, y: settings.backgroundImageY, width: previewSize.width, height: previewSize.height };
+                  backgroundPositionRef.current = { x: settings.backgroundImageX, y: settings.backgroundImageY };
+                  setAdjustingBackground(true);
+                }}
+                onResponderMove={moveBackground}
+                onResponderRelease={(event) => { moveBackground(event); finishMovingBackground(); }}
+                onResponderTerminate={finishMovingBackground}
+                style={[styles.backgroundPreview, { width: previewWidth, height: previewWidth * screenHeight / Math.max(1, screenWidth) }]}>
+                <AppBackground preview positionOverride={backgroundPositionDraft ?? undefined} />
+                <MaterialCommunityIcons name="cursor-move" size={24} color={theme.colors.text_primary} />
+              </View>
               <Text style={styles.rowText}>Image size: {settings.backgroundImageScale}%</Text>
-              <View style={styles.segmentedWrap}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Make app background image smaller"
-                  disabled={settings.backgroundImageScale <= 25}
-                  onPress={() => onSettingChange('backgroundImageScale', Math.max(25, settings.backgroundImageScale - 10))} style={styles.backgroundButton}>
-                  <Text style={styles.rowText}>−</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Make app background image larger"
-                  disabled={settings.backgroundImageScale >= 200}
-                  onPress={() => onSettingChange('backgroundImageScale', Math.min(200, settings.backgroundImageScale + 10))} style={styles.backgroundButton}>
-                  <Text style={styles.rowText}>+</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Reset app background image size"
-                  onPress={() => onSettingChange('backgroundImageScale', 100)} style={styles.backgroundButton}>
-                  <Text style={styles.rowText}>Reset size</Text>
-                </Pressable>
+              <View style={styles.backgroundToolbar}>
+                {([
+                  ['minus', 'Smaller', 'Make app background image smaller', settings.backgroundImageScale <= 25, () => onSettingChange('backgroundImageScale', Math.max(25, settings.backgroundImageScale - 10))],
+                  ['plus', 'Larger', 'Make app background image larger', settings.backgroundImageScale >= 200, () => onSettingChange('backgroundImageScale', Math.min(200, settings.backgroundImageScale + 10))],
+                  ['arrow-left', 'Left', 'Move app background image left', settings.backgroundImageX <= -100, () => nudgeBackground('backgroundImageX', -5)],
+                  ['arrow-up', 'Up', 'Move app background image up', settings.backgroundImageY <= -100, () => nudgeBackground('backgroundImageY', -5)],
+                  ['arrow-down', 'Down', 'Move app background image down', settings.backgroundImageY >= 100, () => nudgeBackground('backgroundImageY', 5)],
+                  ['arrow-right', 'Right', 'Move app background image right', settings.backgroundImageX >= 100, () => nudgeBackground('backgroundImageX', 5)],
+                  ['restore', 'Reset', 'Reset app background image size and position', false, () => {
+                    onSettingChange('backgroundImageScale', 100);
+                    onSettingChange('backgroundImageX', 0);
+                    onSettingChange('backgroundImageY', 0);
+                  }],
+                ] as const).map(([icon, label, accessibilityLabel, disabled, onPress]) => (
+                  <Pressable key={icon} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+                    disabled={disabled} accessibilityState={{ disabled }} onPress={onPress}
+                    style={[styles.backgroundTool, disabled && styles.backgroundToolDisabled]}>
+                    <View style={styles.backgroundToolIcon}>
+                      <MaterialCommunityIcons name={icon} size={22} color={theme.colors.on_accent} />
+                    </View>
+                    <Text style={styles.backgroundToolLabel}>{label}</Text>
+                  </Pressable>
+                ))}
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel="Remove app background image"
                 disabled={pickingBackground} onPress={() => onSettingChange('backgroundImage', null)} style={styles.backgroundButton}>
@@ -548,6 +616,7 @@ const createStyles = (theme: AppTheme) =>
     backgroundToolIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.action_extra, borderWidth: 2, borderColor: 'transparent' },
     backgroundToolSelected: { borderColor: theme.colors.accent_highlight },
     backgroundToolLabel: { color: theme.colors.text_primary, fontSize: 10, textAlign: 'center' },
+    backgroundPreview: { alignSelf: 'center', overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border_contrast, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.background },
     segmented: {
       flexDirection: 'row',
       borderWidth: 1,

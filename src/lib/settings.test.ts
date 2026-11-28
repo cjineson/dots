@@ -74,11 +74,19 @@ test('app background settings round-trip and reject invalid stored values', () =
     background_gradient: 'warm',
     background_image: image,
     background_image_scale: '135',
+    background_image_x: '-12.5',
+    background_image_y: '30',
   });
   assert.equal(parsed.backgroundColor, '#AABBCC');
   assert.equal(parsed.backgroundGradient, 'warm');
   assert.equal(parsed.backgroundImage, image);
   assert.equal(parsed.backgroundImageScale, 135);
+  assert.equal(parsed.backgroundImageX, -12.5);
+  assert.equal(parsed.backgroundImageY, 30);
+  assert.equal(serializeSetting('backgroundImageX', parsed.backgroundImageX), '-12.5');
+  assert.equal(parseSettings({ background_image_x: '-300', background_image_y: '101' }).backgroundImageX, -100);
+  assert.equal(parseSettings({ background_image_x: '-300', background_image_y: '101' }).backgroundImageY, 100);
+  assert.equal(parseSettings({ background_image_x: 'invalid' }).backgroundImageX, 0);
   assert.equal(serializeSetting('backgroundImageScale', parsed.backgroundImageScale), '135');
   assert.equal(parseSettings({ background_image_scale: '500' }).backgroundImageScale, 200);
   assert.equal(parseSettings({ background_image_scale: '-1' }).backgroundImageScale, 25);
