@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
@@ -37,14 +37,15 @@ export default function BackgroundColourPicker({ color, onChange, onInteracting 
   const styles = useMemo(() => createStyles(theme.colors.text_primary, theme.colors.background), [theme]);
   const [hsv, setHsv] = useState(() => fromHex(color));
   const current = useRef(hsv);
-  const lastEmitted = useRef<string | null>(null);
+  const pendingEmitted = useRef(new Set<string>());
   const areaRef = useRef<React.ComponentRef<typeof View>>(null);
   const hueRef = useRef<React.ComponentRef<typeof View>>(null);
   const bounds = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
+  const gesture = useRef<{ x: number; y: number; active: boolean } | null>(null);
 
-  useEffect(() => {
-    if (color === lastEmitted.current) {
-      lastEmitted.current = null;
+  useLayoutEffect(() => {
+    if (pendingEmitted.current.has(color)) {
+      pendingEmitted.current.clear();
     } else if (/^#[0-9a-f]{6}$/i.test(color)) {
       const next = fromHex(color);
       current.current = next;
@@ -63,20 +64,41 @@ export default function BackgroundColourPicker({ color, onChange, onInteracting 
     current.current = next;
     setHsv(next);
     const hex = toHex(next);
-    lastEmitted.current = hex;
-    onChange(hex);
+    if (hex !== color) {
+      pendingEmitted.current.add(hex);
+      onChange(hex);
+    }
   };
   const grant = (kind: 'area' | 'hue', event: GestureResponderEvent) => {
     const { pageX, pageY } = event.nativeEvent;
+    const currentGesture = { x: pageX, y: pageY, active: true };
+    gesture.current = currentGesture;
+    bounds.current = null;
     onInteracting(true);
     (kind === 'area' ? areaRef : hueRef).current?.measureInWindow((x, y, width, height) => {
+      if (gesture.current !== currentGesture) return;
       bounds.current = { x, y, width, height };
-      update(kind, pageX, pageY);
+      update(kind, currentGesture.x, currentGesture.y);
+      if (!currentGesture.active) {
+        bounds.current = null;
+        gesture.current = null;
+      }
     });
   };
-  const move = (kind: 'area' | 'hue', event: GestureResponderEvent) =>
-    update(kind, event.nativeEvent.pageX, event.nativeEvent.pageY);
-  const finish = () => { bounds.current = null; onInteracting(false); };
+  const move = (kind: 'area' | 'hue', event: GestureResponderEvent) => {
+    if (!gesture.current) return;
+    gesture.current.x = event.nativeEvent.pageX;
+    gesture.current.y = event.nativeEvent.pageY;
+    update(kind, gesture.current.x, gesture.current.y);
+  };
+  const finish = () => {
+    if (gesture.current) gesture.current.active = false;
+    if (bounds.current) {
+      bounds.current = null;
+      gesture.current = null;
+    }
+    onInteracting(false);
+  };
   const pureHue = toHex({ h: hsv.h, s: 1, v: 1 });
 
   return (
@@ -93,14 +115,17 @@ export default function BackgroundColourPicker({ color, onChange, onInteracting 
       </View>
       <View ref={hueRef} testID="colour-picker-hue" accessibilityRole="adjustable" accessibilityLabel="Background hue"
         accessibilityValue={{ min: 0, max: 359, now: Math.round(hsv.h) % 360 }}
+        aria-valuemin={0} aria-valuemax={359} aria-valuenow={Math.round(hsv.h) % 360}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) => {
           const next = { ...current.current, h: (current.current.h + (event.nativeEvent.actionName === 'increment' ? 15 : 345)) % 360 };
           current.current = next;
           setHsv(next);
           const hex = toHex(next);
-          lastEmitted.current = hex;
-          onChange(hex);
+          if (hex !== color) {
+            pendingEmitted.current.add(hex);
+            onChange(hex);
+          }
         }}
         onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true}
         onResponderTerminationRequest={() => false} onResponderGrant={(event) => grant('hue', event)}

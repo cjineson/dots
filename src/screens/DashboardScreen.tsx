@@ -28,6 +28,7 @@ import SongTags from '../components/SongTags';
 import { useTheme } from '../themeContext';
 import { TAG_COLORS } from '../lib/cueDocument';
 import { groupImageBackgroundTextColor } from '../lib/groupDetails';
+import AppBackground from '../components/AppBackground';
 import { hasMapTarget, openInMaps } from '../lib/maps';
 import { NOTE_ICON, SONG_ICON } from '../lib/noteTitle';
 import { displaySongTitle } from '../lib/songTitle';
@@ -832,6 +833,7 @@ export default function DashboardScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
+      <AppBackground />
       <View style={styles.header}>
         <Image
           source={theme.mode === 'dark'
@@ -995,9 +997,11 @@ export default function DashboardScreen({
                   </View>
                   {(group.image || (!collapsed && group.description)) && (
                     <View style={[styles.groupDetails, group.image && group.image_background ? { backgroundColor: group.image_background } : null]}>
-                      {group.image && <GroupImage uri={group.image} width={group.image_width} height={group.image_height}
-                        alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient}
-                        accessibilityLabel={`${group.name} group image`} />}
+                      {group.image && <View style={styles.groupImageContainer}>
+                        <GroupImage uri={group.image} width={group.image_width} height={group.image_height}
+                          alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient}
+                          accessibilityLabel={`${group.name} group image`} />
+                      </View>}
                       {!collapsed && group.description && <Text style={[styles.groupDescription, group.image && group.image_background ? { color: groupImageBackgroundTextColor(group.image_background) } : null]}>{group.description}</Text>}
                     </View>
                   )}
@@ -1499,11 +1503,17 @@ const createStyles = (theme: AppTheme, screenWidth: number) => StyleSheet.create
   },
   groupDetails: {
     marginLeft: 32,
+    marginRight: 24,
     marginBottom: 8,
     padding: 12,
     gap: 10,
     borderRadius: 10,
     backgroundColor: theme.colors.surface_card,
+  },
+  groupImageContainer: {
+    width: '100%',
+    minWidth: 0,
+    overflow: 'hidden',
   },
   groupDescription: {
     color: theme.colors.text_primary,

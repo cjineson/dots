@@ -66,6 +66,7 @@ PR numbers (`#n`) refer to the old `cjineson/gigbox` repo. The full PR descripti
 
 - `ThemeProvider`/`useTheme`; styles are built per theme with `createStyles(theme)` in `useMemo`. Never hard-code text or background colours (#30).
 - Palettes (stage, pretty, aqua, chill, beige, goth, forest, slate, clay, mono) each have dark and light variants chosen by the Dark/Light/System preference, plus a high-contrast overlay (#44, #45, #49). A stored `girlie` palette value migrates to Pretty.
+- Optional app backgrounds combine a colour, optimised local image and gradient behind screens, softened with the active palette to protect readability. Image scale affects display only. Cards and native navigation headers remain palette-coloured; background settings are device-local.
 
 ## Things tried and reversed
 

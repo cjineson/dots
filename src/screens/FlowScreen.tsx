@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 
 import FontSizeZoomControl, { barMetrics } from '../components/FontSizeZoomControl';
+import AppBackground from '../components/AppBackground';
 import {
   createCueDocumentFromText,
   flattenCueDocument,
@@ -384,6 +385,7 @@ export default function FlowScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
+      <AppBackground />
       <KeyboardAvoidingView style={styles.keyboardArea} behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={isCueEditing}>
       <View style={styles.topBar}>
         <Pressable

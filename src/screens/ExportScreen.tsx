@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { defaultExportFileName, exportFileName } from '../lib/exportFileName';
+import AppBackground from '../components/AppBackground';
 import { displaySongTitle } from '../lib/songTitle';
 import {
   EMPTY_SELECTION,
@@ -118,6 +119,7 @@ export default function ExportScreen({ setlists, standaloneSongs, groups, onExpo
 
   return (
     <SafeAreaView style={styles.screen}>
+      <AppBackground />
       <View style={styles.footer}>
         <View style={styles.nameRow}>
           <TextInput

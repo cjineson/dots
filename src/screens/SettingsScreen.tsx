@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
+import * as ImagePicker from 'expo-image-picker';
 import {
   Alert,
   Pressable,
@@ -13,8 +14,12 @@ import {
 } from 'react-native';
 
 import FontSizeZoomControl from '../components/FontSizeZoomControl';
+import AppBackground from '../components/AppBackground';
+import BackgroundColourControls from '../components/BackgroundColourControls';
 import SongTags from '../components/SongTags';
 import { formatBuildTime, readBuildInfo } from '../lib/buildInfo';
+import { prepareEmbeddedImage } from '../lib/embeddedImage';
+import { isGroupImageBackground } from '../lib/groupDetails';
 import { DEFAULT_TAG_SIZE, MAX_TAG_SIZE, MIN_TAG_SIZE, TAG_SIZE_STEP } from '../lib/fontSize';
 import {
   AUTO_SCROLL_SLIDER_CURVE,
@@ -23,7 +28,7 @@ import {
   MIN_AUTO_SCROLL_SPEED,
 } from '../lib/settings';
 import { BAR_SIZE_STEP, MAX_BAR_SIZE, MIN_BAR_SIZE } from '../lib/settings';
-import type { AppSettings, SwipeMode } from '../lib/settings';
+import type { AppBackgroundGradient, AppSettings, SwipeMode } from '../lib/settings';
 import { useTheme } from '../themeContext';
 import type { ThemePreference } from '../themeContext';
 import { PALETTE_OPTIONS } from '../theme';
@@ -55,6 +60,14 @@ const SWIPE_OPTIONS: Array<{ value: SwipeMode; label: string }> = [
   { value: 'normal', label: 'Normal' },
   { value: 'firm', label: 'Firm' },
   { value: 'off', label: 'Off' },
+];
+
+const BACKGROUND_GRADIENT_OPTIONS: Array<{ value: AppBackgroundGradient; label: string }> = [
+  { value: 'none', label: 'None' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+  { value: 'warm', label: 'Warm' },
+  { value: 'cool', label: 'Cool' },
 ];
 
 function formatLastExport(lastExportAt: string | null) {
@@ -112,6 +125,24 @@ export default function SettingsScreen({
     );
 
   const [barSizeDraft, setBarSizeDraft] = useState<number | null>(null);
+  const [backgroundOpen, setBackgroundOpen] = useState(false);
+  const [backgroundPanel, setBackgroundPanel] = useState<'colour' | 'gradient' | 'image' | null>(null);
+  const [backgroundDraft, setBackgroundDraft] = useState(settings.backgroundColor ?? '');
+  const [adjustingBackground, setAdjustingBackground] = useState(false);
+  const [pickingBackground, setPickingBackground] = useState(false);
+  useEffect(() => setBackgroundDraft(settings.backgroundColor ?? ''), [settings.backgroundColor]);
+
+  const chooseBackgroundImage = async () => {
+    setPickingBackground(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+      if (!result.canceled) onSettingChange('backgroundImage', await prepareEmbeddedImage(result.assets[0]));
+    } catch (error) {
+      Alert.alert('Could not set background image', error instanceof Error ? error.message : 'An unexpected error occurred.');
+    } finally {
+      setPickingBackground(false);
+    }
+  };
 
   const renderSegments = <T extends string>(
     options: Array<{ value: T; label: string }>,
@@ -165,7 +196,8 @@ export default function SettingsScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <AppBackground />
+      <ScrollView contentContainerStyle={styles.content} scrollEnabled={!adjustingBackground} keyboardShouldPersistTaps="handled">
         <Text style={styles.sectionTitle}>Appearance</Text>
         {renderSegments(THEME_OPTIONS, themePreference, onThemePreferenceChange, 'theme', true)}
         <Text style={styles.label}>Colour palette</Text>
@@ -178,6 +210,85 @@ export default function SettingsScreen({
         )}
         <Text style={styles.hint}>Every palette follows the Dark/Light/System choice above.</Text>
         {renderSwitch('High contrast', 'Stronger text and borders for dim or bright stages.', 'highContrast')}
+        <Pressable accessibilityRole="button" accessibilityLabel="App background settings"
+          accessibilityState={{ expanded: backgroundOpen }} aria-expanded={backgroundOpen}
+          onPress={() => { setBackgroundOpen(!backgroundOpen); setBackgroundPanel(null); }} style={styles.backgroundButton}>
+          <Text style={styles.rowText}>App background {backgroundOpen ? '−' : '+'}</Text>
+        </Pressable>
+        {backgroundOpen && <>
+          <Text style={styles.hint}>Choose a colour or image and add a gradient behind screens. The palette softens backgrounds for readability.</Text>
+          <View style={styles.backgroundToolbar}>
+            {([
+              ['image', 'image', 'Image', 'App background image options'],
+              ['colour', 'format-color-fill', 'Background', 'Choose app background colour'],
+              ['gradient', 'gradient-vertical', 'Gradient', 'App background gradient options'],
+            ] as const).map(([panel, icon, label, accessibilityLabel]) => (
+              <Pressable key={panel} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+                disabled={panel === 'colour' && !!settings.backgroundImage}
+                accessibilityState={{ expanded: backgroundPanel === panel, disabled: panel === 'colour' && !!settings.backgroundImage }} aria-expanded={backgroundPanel === panel}
+                accessibilityHint={panel === 'colour' && settings.backgroundImage ? 'Remove the background image to change the background colour.' : undefined}
+                onPress={() => {
+                  if (panel === 'colour') setBackgroundDraft(settings.backgroundColor ?? '');
+                  setBackgroundPanel(backgroundPanel === panel ? null : panel);
+                }} style={[styles.backgroundTool, panel === 'colour' && !!settings.backgroundImage && styles.backgroundToolDisabled]}>
+                <View style={[styles.backgroundToolIcon, backgroundPanel === panel && styles.backgroundToolSelected]}>
+                  <MaterialCommunityIcons name={icon} size={22} color={theme.colors.on_accent} />
+                </View>
+                <Text style={styles.backgroundToolLabel}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {settings.backgroundImage && <Text style={styles.hint}>Remove the background image to change its background colour.</Text>}
+          {backgroundPanel === 'colour' && <View style={styles.backgroundOptions}>
+            <BackgroundColourControls value={backgroundDraft} onChange={setBackgroundDraft} onInteracting={setAdjustingBackground}
+              inputLabel="App background colour hex" />
+            <View style={styles.segmentedWrap}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Apply app background colour"
+                disabled={backgroundDraft !== '' && !isGroupImageBackground(backgroundDraft)} style={styles.backgroundButton}
+                onPress={() => { onSettingChange('backgroundColor', backgroundDraft || null); setBackgroundPanel(null); }}>
+                <Text style={styles.rowText}>Apply colour</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Use palette background colour" style={styles.backgroundButton}
+                onPress={() => { onSettingChange('backgroundColor', null); setBackgroundDraft(''); setBackgroundPanel(null); }}>
+                <Text style={styles.rowText}>Use palette</Text>
+              </Pressable>
+            </View>
+          </View>}
+          {backgroundPanel === 'gradient' && <View style={styles.backgroundOptions}>
+            <Text style={styles.label}>Background gradient</Text>
+            {renderSegments(BACKGROUND_GRADIENT_OPTIONS, settings.backgroundGradient,
+              (value) => { onSettingChange('backgroundGradient', value); setBackgroundPanel(null); }, 'background gradient', true)}
+          </View>}
+          {backgroundPanel === 'image' && <View style={styles.backgroundOptions}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Choose app background image"
+              disabled={pickingBackground} onPress={() => void chooseBackgroundImage()} style={styles.backgroundButton}>
+              <Text style={styles.rowText}>{pickingBackground ? 'Preparing image...' : settings.backgroundImage ? 'Change background image' : 'Choose background image'}</Text>
+            </Pressable>
+            {settings.backgroundImage && <>
+              <Text style={styles.rowText}>Image size: {settings.backgroundImageScale}%</Text>
+              <View style={styles.segmentedWrap}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Make app background image smaller"
+                  disabled={settings.backgroundImageScale <= 25}
+                  onPress={() => onSettingChange('backgroundImageScale', Math.max(25, settings.backgroundImageScale - 10))} style={styles.backgroundButton}>
+                  <Text style={styles.rowText}>−</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Make app background image larger"
+                  disabled={settings.backgroundImageScale >= 200}
+                  onPress={() => onSettingChange('backgroundImageScale', Math.min(200, settings.backgroundImageScale + 10))} style={styles.backgroundButton}>
+                  <Text style={styles.rowText}>+</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Reset app background image size"
+                  onPress={() => onSettingChange('backgroundImageScale', 100)} style={styles.backgroundButton}>
+                  <Text style={styles.rowText}>Reset size</Text>
+                </Pressable>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Remove app background image"
+                disabled={pickingBackground} onPress={() => onSettingChange('backgroundImage', null)} style={styles.backgroundButton}>
+                <Text style={styles.rowText}>Remove background image</Text>
+              </Pressable>
+            </>}
+          </View>}
+        </>}
 
         <Text style={styles.sectionTitle}>Performance</Text>
         {renderSwitch('Keep screen awake', 'Stops the screen sleeping in Performance and Flow.', 'keepAwake')}
@@ -387,6 +498,28 @@ const createStyles = (theme: AppTheme) =>
       color: theme.colors.text_secondary,
       fontSize: 13,
     },
+    backgroundOptions: {
+      gap: 10,
+      padding: 12,
+      borderRadius: 10,
+      backgroundColor: theme.colors.surface,
+    },
+    backgroundButton: {
+      minHeight: 48,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: theme.colors.border_contrast,
+      backgroundColor: theme.colors.surface,
+    },
+    backgroundToolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+    backgroundTool: { width: 70, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 2 },
+    backgroundToolDisabled: { opacity: 0.4 },
+    backgroundToolIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.action_extra, borderWidth: 2, borderColor: 'transparent' },
+    backgroundToolSelected: { borderColor: theme.colors.accent_highlight },
+    backgroundToolLabel: { color: theme.colors.text_primary, fontSize: 10, textAlign: 'center' },
     segmented: {
       flexDirection: 'row',
       borderWidth: 1,

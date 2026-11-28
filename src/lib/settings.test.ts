@@ -67,6 +67,30 @@ test('serializeSetting stringifies values and keeps null as null', () => {
   );
 });
 
+test('app background settings round-trip and reject invalid stored values', () => {
+  const image = 'data:image/png;base64,AAAA';
+  const parsed = parseSettings({
+    background_color: '#AABBCC',
+    background_gradient: 'warm',
+    background_image: image,
+    background_image_scale: '135',
+  });
+  assert.equal(parsed.backgroundColor, '#AABBCC');
+  assert.equal(parsed.backgroundGradient, 'warm');
+  assert.equal(parsed.backgroundImage, image);
+  assert.equal(parsed.backgroundImageScale, 135);
+  assert.equal(serializeSetting('backgroundImageScale', parsed.backgroundImageScale), '135');
+  assert.equal(parseSettings({ background_image_scale: '500' }).backgroundImageScale, 200);
+  assert.equal(parseSettings({ background_image_scale: '-1' }).backgroundImageScale, 25);
+  assert.equal(parseSettings({ background_image_scale: 'invalid' }).backgroundImageScale, 100);
+  assert.equal(serializeSetting('backgroundImage', image), image);
+  assert.equal(serializeSetting('backgroundColor', null), null);
+  const invalid = parseSettings({ background_color: 'red', background_gradient: 'invalid', background_image: 'file:///tmp/image.png' });
+  assert.equal(invalid.backgroundColor, null);
+  assert.equal(invalid.backgroundGradient, 'none');
+  assert.equal(invalid.backgroundImage, null);
+});
+
 test('needsBackupReminder only applies when there are setlists and the backup is old', () => {
   const now = new Date('2026-03-01T00:00:00.000Z');
   assert.equal(needsBackupReminder(null, false, null, now), false);

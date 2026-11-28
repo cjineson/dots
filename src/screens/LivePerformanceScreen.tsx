@@ -19,6 +19,7 @@ import {
 import { useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
 import SongTags from '../components/SongTags';
+import AppBackground from '../components/AppBackground';
 import FontSizeZoomControl, { barMetrics } from '../components/FontSizeZoomControl';
 import PerformanceCueContent from '../components/PerformanceCueContent';
 import SongSearchPanel from '../components/SongSearchPanel';
@@ -333,6 +334,7 @@ export default function LivePerformanceScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
+      <AppBackground />
       <KeyboardAvoidingView style={styles.keyboardArea} behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={isCueEditing}>
       <View style={styles.topBar}>
         {isCueEditing ? (

@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import {
   Alert,
@@ -17,8 +16,10 @@ import {
 import type { GestureResponderEvent, LayoutRectangle } from 'react-native';
 
 import GroupImage from '../components/GroupImage';
-import BackgroundColourPicker from '../components/BackgroundColourPicker';
-import { DEFAULT_GROUP_IMAGE_HEIGHT, DEFAULT_GROUP_IMAGE_SIZE, MAX_GROUP_IMAGE_DISPLAY_SIZE, isGroupImage, isGroupImageBackground } from '../lib/groupDetails';
+import AppBackground from '../components/AppBackground';
+import BackgroundColourControls from '../components/BackgroundColourControls';
+import { DEFAULT_GROUP_IMAGE_HEIGHT, MAX_GROUP_IMAGE_DISPLAY_SIZE, isGroupImageBackground } from '../lib/groupDetails';
+import { prepareEmbeddedImage } from '../lib/embeddedImage';
 import { useUnsavedChangesPrompt } from '../lib/useUnsavedChangesPrompt';
 import { useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
@@ -104,17 +105,7 @@ export default function GroupEditorScreen({
     try {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
       if (result.canceled) return;
-      const asset = result.assets[0];
-      const png = asset.mimeType === 'image/png' || asset.fileName?.toLowerCase().endsWith('.png');
-      const context = ImageManipulator.manipulate(asset.uri, {
-        maxWidth: DEFAULT_GROUP_IMAGE_SIZE, maxHeight: DEFAULT_GROUP_IMAGE_SIZE,
-      });
-      const rendered = await context.renderAsync();
-      const saved = await rendered.saveAsync({ format: png ? SaveFormat.PNG : SaveFormat.JPEG, compress: 0.85, base64: true });
-      if (!saved.base64) throw new Error('The image could not be encoded.');
-      const data = `data:image/${png ? 'png' : 'jpeg'};base64,${saved.base64}`;
-      if (!isGroupImage(data)) throw new Error('The image is too large to save. Please choose another image.');
-      setImage(data);
+      setImage(await prepareEmbeddedImage(result.assets[0]));
     } catch (error) {
       Alert.alert('Could not add image', error instanceof Error ? error.message : 'An unexpected error occurred.');
     } finally {
@@ -136,6 +127,7 @@ export default function GroupEditorScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
+      <AppBackground />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardArea}
@@ -287,20 +279,8 @@ export default function GroupEditorScreen({
               ))}
             </View>}
             {imagePanel === 'background' && <>
-              <BackgroundColourPicker color={imageBackground} onChange={setImageBackground} onInteracting={setResizing} />
-              <View style={styles.sizeChoices}>
-                {([['None', ''], ['Black', '#000000'], ['White', '#FFFFFF']] as const).map(([label, colour]) => (
-                  <Pressable key={label} accessibilityRole="radio" accessibilityLabel={`Background ${label}`}
-                    accessibilityState={{ checked: imageBackground.toUpperCase() === colour }} aria-checked={imageBackground.toUpperCase() === colour}
-                    onPress={() => setImageBackground(colour)} style={[styles.sizeChoice, imageBackground.toUpperCase() === colour && styles.selectedChoice]}>
-                    <Text style={styles.cancelText}>{label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-              <TextInput value={imageBackground} onChangeText={setImageBackground} autoCapitalize="characters"
-                placeholder="#RRGGBB" placeholderTextColor={theme.colors.text_secondary} style={styles.input}
-                accessibilityLabel="Background colour hex" />
-              {!backgroundValid && <Text accessibilityRole="alert" style={styles.helpText}>Enter a colour as #RRGGBB or clear it.</Text>}
+              <BackgroundColourControls value={imageBackground} onChange={setImageBackground} onInteracting={setResizing}
+                inputLabel="Background colour hex" />
               <Pressable accessibilityRole="button" accessibilityLabel="Done choosing background colour" onPress={() => setImagePanel(null)} style={styles.sizeChoice}>
                 <Text style={styles.cancelText}>Done</Text>
               </Pressable>
@@ -367,6 +347,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   preview: {
     marginLeft: 32,
+    marginRight: 24,
     padding: 12,
     borderRadius: 10,
     backgroundColor: theme.colors.surface_card,

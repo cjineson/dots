@@ -5,6 +5,10 @@ All settings are saved on-device in the SQLite `app_settings` key/value table. R
 | Setting | Key | Default | Notes |
 | --- | --- | --- | --- |
 | Theme (Dark / Light / System) | `theme_preference` | dark | System follows the OS scheme |
+| App background colour | `background_color` | palette | Optional custom `#RRGGBB` colour |
+| App background gradient | `background_gradient` | none | Optional dark, light, warm or cool gradient |
+| App background image | `background_image` | none | Local image, limited to 1024 px on its longest side |
+| App background image size | `background_image_scale` | 100% | Display scale from 25% to 200%; does not change the stored image |
 | High contrast | `high_contrast` | off | Pure black/white surfaces, strong borders, brighter accent |
 | Keep screen awake | `keep_awake` | on | Performance and Flow only |
 | Show song position | `show_position` | on | "3 of 12" in the Performance header |
@@ -22,5 +26,11 @@ Settings also contains Export / Import, **Export full library snapshot** for man
 transfer and previewed merge, **Reset settings**, **Delete all setlists and songs**
 (double confirmation) and the app version. See [data and archives](data-and-archives.md)
 for snapshot choices and backup limitations.
+
+The background colour, image and gradient can be combined behind app screens. They are
+softened with the selected palette for readability. Expand **App background** to select
+colour, gradient and image options; use the image controls to resize it. Remove the image
+to change the background colour. Cards and native navigation headers
+keep their palette colours. Background settings are device-local and reset with settings.
 
 Code: `src/lib/settings.ts` (types, defaults, parsing, reminder rules), `getAppSettings`/`saveAppSetting`/`resetAppSettings` in `src/lib/db.tsx`, UI in `src/screens/SettingsScreen.tsx`. To add a setting, extend `AppSettings`, `DEFAULT_SETTINGS`, the key map and `parseSettings`, add a test in `settings.test.ts`, then surface it in the screen.

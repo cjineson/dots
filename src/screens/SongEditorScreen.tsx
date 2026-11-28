@@ -23,6 +23,7 @@ import {
   serializeCueDocument,
 } from '../lib/cueDocument';
 import PerformanceCueContent from '../components/PerformanceCueContent';
+import AppBackground from '../components/AppBackground';
 import SongTagsView from '../components/SongTags';
 import { makeId } from '../lib/uuid';
 import { undoAutoPeriod } from '../lib/autoPeriod';
@@ -413,6 +414,7 @@ export default function SongEditorScreen({
       style={styles.screen}
       onLayout={() => screenRef.current?.measureInWindow((_x, y) => setKeyboardOffset(y))}
     >
+      <AppBackground />
       <KeyboardAvoidingView
         style={styles.keyboardArea}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

@@ -1,9 +1,11 @@
 import { clampFontSize } from './fontSize';
 import type { PaletteId } from '../theme';
+import { isGroupImage, isGroupImageBackground } from './groupDetails';
 
 export type SwipeMode = 'normal' | 'firm' | 'off';
 // Bar size is the scroll/zoom control button height in px.
 export type BarSize = number;
+export type AppBackgroundGradient = 'none' | 'dark' | 'light' | 'warm' | 'cool';
 
 export const MIN_BAR_SIZE = 16;
 export const MAX_BAR_SIZE = 92;
@@ -26,6 +28,10 @@ export type AppSettings = {
   swipeMode: SwipeMode;
   highContrast: boolean;
   palette: PaletteId;
+  backgroundColor: string | null;
+  backgroundGradient: AppBackgroundGradient;
+  backgroundImage: string | null;
+  backgroundImageScale: number;
   autoScrollSpeed: number;
   barSize: BarSize;
   lastExportAt: string | null;
@@ -48,6 +54,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   swipeMode: 'normal',
   highContrast: false,
   palette: 'stage',
+  backgroundColor: null,
+  backgroundGradient: 'none',
+  backgroundImage: null,
+  backgroundImageScale: 100,
   autoScrollSpeed: 40,
   barSize: 60,
   lastExportAt: null,
@@ -75,6 +85,10 @@ const SETTING_KEYS = {
   swipeMode: 'swipe_mode',
   highContrast: 'high_contrast',
   palette: 'palette',
+  backgroundColor: 'background_color',
+  backgroundGradient: 'background_gradient',
+  backgroundImage: 'background_image',
+  backgroundImageScale: 'background_image_scale',
   autoScrollSpeed: 'auto_scroll_speed',
   barSize: 'bar_size',
   lastExportAt: 'last_export_at',
@@ -120,6 +134,10 @@ export function parseSettings(raw: Record<string, string>): AppSettings {
     swipeMode: swipe === 'firm' || swipe === 'off' || swipe === 'normal' ? swipe : 'normal',
     highContrast: parseBoolean(raw[SETTING_KEYS.highContrast], DEFAULT_SETTINGS.highContrast),
     palette: parsePalette(raw[SETTING_KEYS.palette]),
+    backgroundColor: isGroupImageBackground(raw[SETTING_KEYS.backgroundColor]) ? raw[SETTING_KEYS.backgroundColor] ?? null : null,
+    backgroundGradient: (['dark', 'light', 'warm', 'cool'] as const).find((value) => value === raw[SETTING_KEYS.backgroundGradient]) ?? 'none',
+    backgroundImage: isGroupImage(raw[SETTING_KEYS.backgroundImage]) ? raw[SETTING_KEYS.backgroundImage] : null,
+    backgroundImageScale: parseNumber(raw[SETTING_KEYS.backgroundImageScale], 100, (value) => Math.round(Math.max(25, Math.min(200, value)))),
     autoScrollSpeed: parseNumber(
       raw[SETTING_KEYS.autoScrollSpeed],
       DEFAULT_SETTINGS.autoScrollSpeed,

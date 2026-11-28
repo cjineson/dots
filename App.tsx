@@ -508,7 +508,7 @@ export default function App() {
   }
 
   return (
-    <ThemeProvider value={theme}>
+    <ThemeProvider value={theme} background={settings}>
     <GestureHandlerRootView style={styles.root}>
       <NavigationContainer
         theme={{

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { parseCueDocument } from '../lib/cueDocument';
+import AppBackground from '../components/AppBackground';
 import {
   copyLibrarySnapshot, getSnapshotConflicts, mapSnapshotMatches, mergeLibrarySnapshots,
   snapshotConflictKey, suggestSnapshotMatches,
@@ -155,6 +156,7 @@ export default function SnapshotImportScreen({ local, incoming, onCancel, onBack
 
   return (
     <SafeAreaView style={styles.screen}>
+      <AppBackground />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Library snapshot</Text>
         <Text style={styles.hint}>Exported {new Date(incoming.exportedAt).toLocaleString()} · {incoming.groups.length} groups, {incoming.setlists.length} setlists, {incoming.songs.length} songs or notes</Text>
