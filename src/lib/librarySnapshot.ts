@@ -1,9 +1,10 @@
 import { flattenCueDocument, parseCueDocument, validateCueDocument } from './cueDocument';
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from './fontSize';
 import { validateSongTags } from './songTags';
-import { isGroupImage } from './groupDetails';
+import { isGroupImage, isGroupImageAlignment, isGroupImageDisplaySize } from './groupDetails';
+import type { GroupImageAlignment } from '../types';
 
-export type SnapshotGroup = { id: string; name: string; order_index: number; description?: string | null; image?: string | null };
+export type SnapshotGroup = { id: string; name: string; order_index: number; description?: string | null; image?: string | null; image_width?: number | null; image_height?: number | null; image_alignment?: GroupImageAlignment | null };
 export type SnapshotSong = {
   id: string;
   title: string;
@@ -83,7 +84,9 @@ export function parseLibrarySnapshot(json: string): LibrarySnapshot {
     if (!isRecord(group) || !isId(group.id) || !isId(group.name) || group.name.includes('\0') || !isInteger(group.order_index) ||
         groupIds.has(group.id) || groupNames.has(groupNameKey(group.name)) ||
         group.description !== undefined && !nullableString(group.description) ||
-        group.image !== undefined && group.image !== null && !isGroupImage(group.image)) {
+        group.image !== undefined && group.image !== null && !isGroupImage(group.image) ||
+        !isGroupImageDisplaySize(group.image_width) || !isGroupImageDisplaySize(group.image_height) ||
+        !isGroupImageAlignment(group.image_alignment)) {
       throw new Error('The snapshot contains an invalid or duplicate group.');
     }
     groupIds.add(group.id);
@@ -188,6 +191,9 @@ function inheritGroupDetails(local: SnapshotGroup[], incoming: SnapshotGroup[]):
       ...group,
       ...(group.description === undefined && current.description !== undefined ? { description: current.description } : {}),
       ...(group.image === undefined && current.image !== undefined ? { image: current.image } : {}),
+      ...(group.image_width === undefined && current.image_width !== undefined ? { image_width: current.image_width } : {}),
+      ...(group.image_height === undefined && current.image_height !== undefined ? { image_height: current.image_height } : {}),
+      ...(group.image_alignment === undefined && current.image_alignment !== undefined ? { image_alignment: current.image_alignment } : {}),
     };
   });
 }

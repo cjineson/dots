@@ -13,7 +13,7 @@ import type {
 import { parseCueDocument, validateCueDocument } from './cueDocument';
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from './fontSize';
 import { parseStoredSongTags, validateSongTags } from './songTags';
-import { isGroupImage } from './groupDetails';
+import { isGroupImage, isGroupImageAlignment, isGroupImageDisplaySize } from './groupDetails';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -47,9 +47,12 @@ export function createSetlistArchive(
     // Importers use this to keep the cues they already have instead of blanking them.
     ...(includeCues ? {} : { cues: false as const }),
     groups: groups.map(({ name }) => name),
-    ...(groups.some((group) => group.description || group.image) ? {
-      groupDetails: groups.filter((group) => group.description || group.image).map((group) => ({
+    ...(groups.some((group) => group.description || group.image || group.image_width != null || group.image_height != null || group.image_alignment != null) ? {
+      groupDetails: groups.filter((group) => group.description || group.image || group.image_width != null || group.image_height != null || group.image_alignment != null).map((group) => ({
         name: group.name, description: group.description ?? null, image: group.image ?? null,
+        ...(group.image_width != null ? { image_width: group.image_width } : {}),
+        ...(group.image_height != null ? { image_height: group.image_height } : {}),
+        ...(group.image_alignment != null ? { image_alignment: group.image_alignment } : {}),
       })),
     } : {}),
     songs: songs.map((song) => exportSong(song, includeCues)),
@@ -209,11 +212,16 @@ export function parseSetlistArchive(json: string): ImportedLibrary {
       if (!groups.some((name) => name.toLocaleLowerCase() === normalizedName) ||
           seen.has(normalizedName) ||
           !(details.description === null || typeof details.description === 'string') ||
-          !(details.image === null || isGroupImage(details.image))) {
+          !(details.image === null || isGroupImage(details.image)) ||
+          !isGroupImageDisplaySize(details.image_width) || !isGroupImageDisplaySize(details.image_height) ||
+          !isGroupImageAlignment(details.image_alignment)) {
         throw new Error('The Dots export has invalid group details.');
       }
       seen.add(normalizedName);
-      return { name: details.name, description: details.description, image: details.image };
+      return { name: details.name, description: details.description, image: details.image,
+        ...(details.image_width != null ? { image_width: details.image_width } : {}),
+        ...(details.image_height != null ? { image_height: details.image_height } : {}),
+        ...(details.image_alignment != null ? { image_alignment: details.image_alignment } : {}) };
     });
   }
 

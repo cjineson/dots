@@ -22,6 +22,7 @@ import {
 } from 'react-native-draggable-flatlist';
 
 import EmptyDashboard from '../components/EmptyDashboard';
+import GroupImage from '../components/GroupImage';
 import SongSearchPanel from '../components/SongSearchPanel';
 import SongTags from '../components/SongTags';
 import { useTheme } from '../themeContext';
@@ -993,8 +994,8 @@ export default function DashboardScreen({
                   </View>
                   {(group.image || (!collapsed && group.description)) && (
                     <View style={styles.groupDetails}>
-                      {group.image && <Image source={{ uri: group.image }} style={styles.groupImage}
-                        resizeMode="contain" accessibilityLabel={`${group.name} group image`} />}
+                      {group.image && <GroupImage uri={group.image} width={group.image_width} height={group.image_height}
+                        alignment={group.image_alignment} accessibilityLabel={`${group.name} group image`} />}
                       {!collapsed && group.description && <Text style={styles.groupDescription}>{group.description}</Text>}
                     </View>
                   )}
@@ -1501,10 +1502,6 @@ const createStyles = (theme: AppTheme, screenWidth: number) => StyleSheet.create
     gap: 10,
     borderRadius: 10,
     backgroundColor: theme.colors.surface_card,
-  },
-  groupImage: {
-    width: '100%',
-    height: 150,
   },
   groupDescription: {
     color: theme.colors.text_primary,

@@ -43,7 +43,7 @@ function describe(record: SnapshotConflict['local'], library: LibrarySnapshot): 
       : `Break${item.duration_minutes ? ` (${item.duration_minutes} min)` : ''}`).join('\n') || '(empty)';
     return `Name: ${record.name}\nGroup: ${group}\nOrder: ${record.order_index}\nLocation: ${record.location || 'None'}\nCoordinates: ${record.latitude ?? 'None'}, ${record.longitude ?? 'None'}\nDate: ${record.date || 'None'}\nTime: ${record.time || 'None'}\nNotes: ${record.notes || 'None'}\n\nItems:\n${items}`;
   }
-  return `Name: ${record.name}\nOrder: ${record.order_index}\nDescription: ${('description' in record ? record.description : undefined) || 'None'}\nImage: ${('image' in record ? record.image : undefined) ? 'Yes' : 'None'}`;
+  return `Name: ${record.name}\nOrder: ${record.order_index}\nDescription: ${record.description || 'None'}\nImage: ${record.image ? 'Yes' : 'None'}\nImage width: ${record.image_width ?? 'Full width'}\nImage height: ${record.image_height ?? 150}\nImage alignment: ${record.image_alignment ?? 'center'}`;
 }
 
 export default function SnapshotImportScreen({ local, incoming, onCancel, onBackup, onApply }: Props) {

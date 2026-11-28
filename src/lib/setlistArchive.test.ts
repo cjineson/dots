@@ -528,12 +528,15 @@ test('a normal archive does not carry the cues marker', () => {
 test('group descriptions and images round-trip and invalid details are rejected', () => {
   const group = {
     id: 'group-1', name: 'The Band', order_index: 0,
-    description: 'Our group', image: 'data:image/png;base64,AAAA',
+    description: 'Our group', image: 'data:image/png;base64,AAAA', image_width: 220, image_height: 90, image_alignment: 'right' as const,
   };
   const archive = createSetlistArchive(setlists, [group]);
   assert.deepEqual(parseSetlistArchive(JSON.stringify(archive)).groupDetails, [
-    { name: group.name, description: group.description, image: group.image },
+    { name: group.name, description: group.description, image: group.image, image_width: 220, image_height: 90, image_alignment: 'right' },
   ]);
+  archive.groupDetails![0].image_width = 0;
+  assert.throws(() => parseSetlistArchive(JSON.stringify(archive)), /invalid group details/);
+  archive.groupDetails![0].image_width = 220;
   archive.groupDetails![0].image = 'https://example.com/image.png';
   assert.throws(() => parseSetlistArchive(JSON.stringify(archive)), /invalid group details/);
   archive.groupDetails![0].image = null;

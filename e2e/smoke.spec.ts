@@ -40,49 +40,99 @@ test('song editor inserts a tab at the selection', async ({ page }) => {
   await expect(cell).toBeFocused();
 });
 
-test('group details save an image at the chosen resolution', async ({ page }) => {
+test('group images are optimized and display dimensions can be adjusted', async ({ page }) => {
   await page.goto('/');
   await page.waitForTimeout(1000);
   await page.getByRole('button', { name: 'Create a group', exact: true }).click({ force: true });
   await page.getByLabel('Group name').fill('The Band');
   await page.getByLabel('Group description').fill('Ready for the stage');
-  const image = await page.evaluate(() => {
+  const image = async (width: number, height: number) => page.evaluate(({ width, height }) => {
     const canvas = document.createElement('canvas');
-    canvas.width = 1600;
-    canvas.height = 1200;
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext('2d')!;
     context.fillStyle = '#123456';
     context.fillRect(0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/png').split(',')[1];
-  });
-  const upload = async (button: string) => {
+  }, { width, height });
+  const upload = async (button: string, width: number, height: number) => {
+    const data = await image(width, height);
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: button }).click();
-    await (await chooser).setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+    await (await chooser).setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
     await expect(page.getByLabel('Group image preview')).toBeVisible();
   };
   const dimensions = () => page.getByLabel('Group image preview').locator('img').evaluate((element: HTMLImageElement) => [element.naturalWidth, element.naturalHeight]);
-  await upload('Add image');
+  await upload('Add image', 320, 240);
+  await expect.poll(dimensions).toEqual([320, 240]);
+  await upload('Change image', 1200, 1600);
+  await expect.poll(dimensions).toEqual([768, 1024]);
+  await upload('Change image', 1600, 1200);
   await expect.poll(dimensions).toEqual([1024, 768]);
-  await page.getByRole('radio', { name: 'Original resolution' }).click();
-  await upload('Change image');
-  await expect.poll(dimensions).toEqual([1600, 1200]);
+  await expect(page.getByText('Original resolution')).not.toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Centre' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Left' }).click();
+  await expect(page.getByLabel('Group image preview')).toHaveCSS('width', '200px');
+  await expect(page.getByLabel('Group image preview')).toHaveCSS('align-self', 'flex-start');
+  const preview = page.getByLabel('Group image preview');
+  const handle = page.getByLabel('Resize group image');
+  await expect(handle).toBeVisible();
+  const drag = async (dx: number, dy: number) => {
+    const box = await handle.boundingBox();
+    if (!box) throw new Error('Image resize handle is not visible');
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 8 });
+    await page.mouse.up();
+  };
+  await drag(-100, -75);
+  const width = parseFloat(await preview.evaluate((element) => getComputedStyle(element).width));
+  const height = parseFloat(await preview.evaluate((element) => getComputedStyle(element).height));
+  expect(width).toBeGreaterThan(90);
+  expect(width).toBeLessThan(110);
+  expect(height).toBeCloseTo(width * 3 / 4, 0);
+  await page.getByRole('button', { name: 'Make group image larger' }).click();
+  await expect.poll(async () => parseFloat(await preview.evaluate((element) => getComputedStyle(element).width))).toBeGreaterThan(width);
+  await page.getByRole('button', { name: 'Make group image smaller' }).click();
+  await expect(preview).toHaveCSS('width', `${width}px`);
+  await expect(preview).toHaveCSS('height', `${height}px`);
+  await page.getByRole('radio', { name: 'Right' }).click();
+  await expect(page.getByLabel('Group image preview')).toHaveCSS('align-self', 'flex-end');
   await page.getByRole('button', { name: 'Create group' }).click();
   await expect(page.getByText('Ready for the stage')).toBeVisible();
   const dashboardImage = page.getByLabel('The Band group image');
   await expect(dashboardImage).toBeVisible();
-  await expect(dashboardImage).toHaveCSS('height', '150px');
+  await expect(dashboardImage).toHaveCSS('width', `${width}px`);
+  await expect(dashboardImage).toHaveCSS('height', `${height}px`);
+  await expect(dashboardImage).toHaveCSS('align-self', 'flex-end');
   await page.getByRole('button', { name: 'Collapse The Band group' }).click();
   await expect(dashboardImage).toBeVisible();
-  await expect(dashboardImage).toHaveCSS('height', '150px');
+  await expect(dashboardImage).toHaveCSS('height', `${height}px`);
   await expect(page.getByText('Ready for the stage')).not.toBeVisible();
   await page.getByRole('button', { name: 'Expand The Band group' }).click();
   await expect(dashboardImage).toBeVisible();
   await expect(page.getByText('Ready for the stage')).toBeVisible();
   await page.getByRole('button', { name: 'Edit The Band group' }).click();
   await expect(page.getByLabel('Group description')).toHaveValue('Ready for the stage');
-  await expect(page.getByLabel('Group image preview')).toHaveCSS('height', '150px');
-  await expect.poll(dimensions).toEqual([1600, 1200]);
+  await expect(page.getByLabel('Group image preview')).toHaveCSS('width', `${width}px`);
+  await expect(page.getByRole('radio', { name: 'Right' })).toBeChecked();
+  await expect(page.getByLabel('Group image preview')).toHaveCSS('height', `${height}px`);
+  await expect.poll(dimensions).toEqual([1024, 768]);
+  const touchBox = await handle.boundingBox();
+  if (!touchBox) throw new Error('Image resize handle is not visible');
+  const touch = await page.context().newCDPSession(page);
+  const x = touchBox.x + touchBox.width / 2;
+  const y = touchBox.y + touchBox.height / 2;
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 250, y: y + 200 }] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch.detach();
+  await page.getByRole('button', { name: 'Save group' }).click();
+  await expect.poll(async () => parseFloat(await dashboardImage.evaluate((element) => getComputedStyle(element).width))).toBeGreaterThan(width);
+  await page.getByRole('button', { name: 'Edit The Band group' }).click();
+  await expect(page.getByRole('button', { name: 'Make group image larger' })).toBeDisabled();
 });
 
 test('snapshot import previews and merges a changed song', async ({ page }) => {

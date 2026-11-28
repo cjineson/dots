@@ -1,5 +1,29 @@
+import type { GroupImageAlignment } from '../types';
+
 export const MAX_GROUP_IMAGE_LENGTH = 20 * 1024 * 1024;
 export const DEFAULT_GROUP_IMAGE_SIZE = 1024;
+export const DEFAULT_GROUP_IMAGE_HEIGHT = 150;
+export const MAX_GROUP_IMAGE_DISPLAY_SIZE = 2000;
+
+export function isGroupImageDisplaySize(value: unknown): value is number | null | undefined {
+  return value == null || typeof value === 'number' && Number.isInteger(value) &&
+    value >= 1 && value <= MAX_GROUP_IMAGE_DISPLAY_SIZE;
+}
+
+export function isGroupImageAlignment(value: unknown): value is GroupImageAlignment | null | undefined {
+  return value == null || value === 'left' || value === 'center' || value === 'right';
+}
+
+export function groupImageDisplayStyle(width?: number | null, height?: number | null, alignment?: GroupImageAlignment | null, aspectRatio?: number) {
+  const displayHeight = height ?? DEFAULT_GROUP_IMAGE_HEIGHT;
+  const imageWidth: number | '100%' = aspectRatio ? Math.min(width ?? Infinity, displayHeight * aspectRatio) : width ?? '100%';
+  return {
+    width: imageWidth,
+    maxWidth: '100%' as const,
+    height: displayHeight,
+    alignSelf: alignment === 'left' ? 'flex-start' as const : alignment === 'right' ? 'flex-end' as const : 'center' as const,
+  };
+}
 
 export function isGroupImage(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > MAX_GROUP_IMAGE_LENGTH) return false;
