@@ -22,6 +22,10 @@ export function isGroupImageGradient(value: unknown): value is GroupImageGradien
   return value == null || value === 'dark';
 }
 
+export function isGroupImageBackground(value: unknown): value is string | null | undefined {
+  return value == null || typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+}
+
 export function groupImageDisplayStyle(width?: number | null, height?: number | null, alignment?: GroupImageAlignment | null, aspectRatio?: number) {
   const displayHeight = height ?? DEFAULT_GROUP_IMAGE_HEIGHT;
   const imageWidth: number | '100%' = aspectRatio ? Math.min(width ?? Infinity, displayHeight * aspectRatio) : width ?? '100%';

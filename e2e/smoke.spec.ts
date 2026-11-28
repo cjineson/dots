@@ -52,7 +52,7 @@ test('group images are optimized and display dimensions can be adjusted', async 
     canvas.height = height;
     const context = canvas.getContext('2d')!;
     context.fillStyle = '#123456';
-    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillRect(0, 0, canvas.width / 2, canvas.height);
     return canvas.toDataURL('image/png').split(',')[1];
   }, { width, height });
   const upload = async (button: string, width: number, height: number) => {
@@ -103,6 +103,18 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await expect(preview.getByTestId('group-image-tint')).toHaveCSS('background-color', 'rgba(255, 164, 64, 0.25)');
   await page.getByRole('button', { name: 'Dark gradient' }).click();
   await expect(preview.getByTestId('group-image-gradient')).toBeVisible();
+  await page.getByRole('button', { name: 'Background colour' }).click();
+  await page.getByLabel('Background colour hex').fill('#123');
+  await expect(page.getByRole('button', { name: 'Create group' })).toBeDisabled();
+  await expect(page.getByRole('alert')).toContainText('#RRGGBB');
+  await page.getByLabel('Background colour hex').fill('#ABCDEF');
+  await expect(preview.getByTestId('group-image-background')).toHaveCSS('background-color', 'rgb(171, 205, 239)');
+  await expect(preview.locator('img')).toHaveCount(1);
+  expect(await preview.evaluate((element) => {
+    const background = element.querySelector('[data-testid="group-image-background"]');
+    const image = element.querySelector('img');
+    return !!background && !!image && !!(background.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })).toBe(true);
   await page.getByRole('radio', { name: 'Right' }).click();
   await expect(page.getByLabel('Group image preview')).toHaveCSS('align-self', 'flex-end');
   await page.getByRole('button', { name: 'Create group' }).click();
@@ -114,6 +126,7 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await expect(dashboardImage).toHaveCSS('align-self', 'flex-end');
   await expect(dashboardImage.getByTestId('group-image-tint')).toBeVisible();
   await expect(dashboardImage.getByTestId('group-image-gradient')).toBeVisible();
+  await expect(dashboardImage.getByTestId('group-image-background')).toHaveCSS('background-color', 'rgb(171, 205, 239)');
   await page.getByRole('button', { name: 'Collapse The Band group' }).click();
   await expect(dashboardImage).toBeVisible();
   await expect(dashboardImage).toHaveCSS('height', `${height}px`);
@@ -125,6 +138,12 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await expect(page.getByLabel('Group description')).toHaveValue('Ready for the stage');
   await expect(page.getByLabel('Group image preview')).toHaveCSS('width', `${width}px`);
   await expect(page.getByRole('radio', { name: 'Right' })).toBeChecked();
+  await page.getByRole('button', { name: 'Background colour' }).click();
+  await expect(page.getByLabel('Background colour hex')).toHaveValue('#ABCDEF');
+  await page.getByRole('radio', { name: 'Background None' }).click();
+  await expect(page.getByLabel('Group image preview').getByTestId('group-image-background')).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Background White' }).click();
+  await expect(page.getByLabel('Group image preview').getByTestId('group-image-background')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(page.getByRole('button', { name: 'Dark gradient' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Colour overlay' }).click();
   await expect(page.getByRole('radio', { name: 'Warm' })).toBeChecked();
@@ -141,7 +160,10 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await touch.detach();
   await page.getByRole('button', { name: 'Save group' }).click();
   await expect.poll(async () => parseFloat(await dashboardImage.evaluate((element) => getComputedStyle(element).width))).toBeGreaterThan(width);
+  await expect(dashboardImage.getByTestId('group-image-background')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.getByRole('button', { name: 'Edit The Band group' }).click();
+  await page.getByRole('button', { name: 'Background colour' }).click();
+  await expect(page.getByRole('radio', { name: 'Background White' })).toBeChecked();
   await expect(page.getByRole('button', { name: 'Make group image larger' })).toBeDisabled();
   await page.getByRole('button', { name: 'Reset image size' }).click();
   await expect(page.getByLabel('Group image preview')).toHaveCSS('height', '150px');

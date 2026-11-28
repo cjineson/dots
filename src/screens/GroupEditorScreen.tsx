@@ -17,7 +17,7 @@ import {
 import type { GestureResponderEvent, LayoutRectangle } from 'react-native';
 
 import GroupImage from '../components/GroupImage';
-import { DEFAULT_GROUP_IMAGE_HEIGHT, DEFAULT_GROUP_IMAGE_SIZE, MAX_GROUP_IMAGE_DISPLAY_SIZE, isGroupImage } from '../lib/groupDetails';
+import { DEFAULT_GROUP_IMAGE_HEIGHT, DEFAULT_GROUP_IMAGE_SIZE, MAX_GROUP_IMAGE_DISPLAY_SIZE, isGroupImage, isGroupImageBackground } from '../lib/groupDetails';
 import { useUnsavedChangesPrompt } from '../lib/useUnsavedChangesPrompt';
 import { useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
@@ -49,8 +49,11 @@ export default function GroupEditorScreen({
   const [imageAlignment, setImageAlignment] = useState<GroupImageAlignment>(group?.image_alignment ?? 'center');
   const [imageTint, setImageTint] = useState<GroupImageTint | null>(group?.image_tint ?? null);
   const [imageGradient, setImageGradient] = useState<GroupImageGradient | null>(group?.image_gradient ?? null);
+  const [imageBackground, setImageBackground] = useState(group?.image_background ?? '');
   const [colourOpen, setColourOpen] = useState(false);
+  const [backgroundOpen, setBackgroundOpen] = useState(false);
   const [picking, setPicking] = useState(false);
+  const backgroundValid = imageBackground === '' || isGroupImageBackground(imageBackground);
   const ratio = imageRatio?.uri === image ? imageRatio.ratio : null;
   const visibleWidth = imageLayout && ratio ? Math.min(imageLayout.width, imageLayout.height * ratio) : 0;
   const visibleHeight = imageLayout && ratio ? Math.min(imageLayout.height, imageLayout.width / ratio) : 0;
@@ -76,17 +79,17 @@ export default function GroupEditorScreen({
   };
 
   const { runSave } = useUnsavedChangesPrompt({
-    snapshot: JSON.stringify({ name, description, image, imageWidth, imageHeight, imageAlignment, imageTint, imageGradient }),
-    canSave: () => name.trim().length > 0 && !picking,
+    snapshot: JSON.stringify({ name, description, image, imageWidth, imageHeight, imageAlignment, imageTint, imageGradient, imageBackground }),
+    canSave: () => name.trim().length > 0 && !picking && backgroundValid,
     save: () => save(),
   });
 
   const save = () => {
-    if (!name.trim() || picking) {
+    if (!name.trim() || picking || !backgroundValid) {
       return;
     }
     runSave(
-      () => onSave(name, { description: description.trim() ? description : null, image, image_width: imageWidth, image_height: imageHeight, image_alignment: imageAlignment, image_tint: imageTint, image_gradient: imageGradient }),
+      () => onSave(name, { description: description.trim() ? description : null, image, image_width: imageWidth, image_height: imageHeight, image_alignment: imageAlignment, image_tint: imageTint, image_gradient: imageGradient, image_background: imageBackground || null }),
       (error) =>
         Alert.alert(
           group ? 'Save failed' : 'Create failed',
@@ -160,7 +163,7 @@ export default function GroupEditorScreen({
             <View style={styles.preview} onLayout={(event) =>
               setAvailableWidth(Math.max(1, Math.min(MAX_GROUP_IMAGE_DISPLAY_SIZE, Math.round(event.nativeEvent.layout.width - 24))))}>
               <GroupImage uri={image} width={imageWidth}
-                height={imageHeight} alignment={imageAlignment} tint={imageTint} gradient={imageGradient}
+                height={imageHeight} alignment={imageAlignment} tint={imageTint} gradient={imageGradient} background={backgroundValid ? imageBackground : null}
                 accessibilityLabel="Group image preview" onDimensions={handleDimensions}
                 onLayout={(event) => setImageLayout(event.nativeEvent.layout)} />
               {imageLayout && ratio && visibleWidth > 0 && visibleHeight > 0 && (
@@ -193,16 +196,20 @@ export default function GroupEditorScreen({
                 <Pressable accessibilityRole="button" accessibilityLabel="Make group image smaller"
                   disabled={!ratio || visibleWidth <= 1} onPress={() => resizeImage(visibleWidth - 10)}
                   style={[styles.toolbarButton, (!ratio || visibleWidth <= 1) && styles.disabledButton]}>
-                  <MaterialCommunityIcons name="minus" size={23} color={theme.colors.text_primary} />
+                  <MaterialCommunityIcons name="minus-circle-outline" size={25} color={theme.colors.text_primary} />
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel="Make group image larger"
                   disabled={!ratio || visibleWidth >= availableWidth} onPress={() => resizeImage(visibleWidth + 10)}
                   style={[styles.toolbarButton, (!ratio || visibleWidth >= availableWidth) && styles.disabledButton]}>
-                  <MaterialCommunityIcons name="plus" size={23} color={theme.colors.text_primary} />
+                  <MaterialCommunityIcons name="plus-circle-outline" size={25} color={theme.colors.text_primary} />
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel="Colour overlay" accessibilityState={{ expanded: colourOpen }}
                   onPress={() => setColourOpen(!colourOpen)} style={[styles.toolbarButton, (colourOpen || imageTint !== null) && styles.selectedChoice]}>
                   <MaterialCommunityIcons name="palette-outline" size={23} color={theme.colors.text_primary} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Background colour" accessibilityState={{ expanded: backgroundOpen }}
+                  onPress={() => setBackgroundOpen(!backgroundOpen)} style={[styles.toolbarButton, (backgroundOpen || imageBackground !== '') && styles.selectedChoice]}>
+                  <MaterialCommunityIcons name="format-color-fill" size={23} color={theme.colors.text_primary} />
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel="Dark gradient" accessibilityState={{ selected: imageGradient !== null }}
                   aria-pressed={imageGradient !== null} onPress={() => setImageGradient(imageGradient ? null : 'dark')}
@@ -212,6 +219,30 @@ export default function GroupEditorScreen({
                 <Pressable accessibilityRole="button" accessibilityLabel="Reset image size"
                   onPress={() => { setImageWidth(null); setImageHeight(null); }} style={styles.toolbarButton}>
                   <MaterialCommunityIcons name="restore" size={23} color={theme.colors.text_primary} />
+                </Pressable>
+                {(['left', 'center', 'right'] as const).map((alignment) => (
+                  <Pressable key={alignment} accessibilityRole="radio" accessibilityLabel={alignment === 'center' ? 'Centre' : alignment === 'left' ? 'Left' : 'Right'}
+                    accessibilityState={{ checked: imageAlignment === alignment }} aria-checked={imageAlignment === alignment}
+                    onPress={() => setImageAlignment(alignment)} style={[styles.toolbarButton, imageAlignment === alignment && styles.selectedChoice]}>
+                    <MaterialCommunityIcons name={alignment === 'left' ? 'format-align-left' : alignment === 'right' ? 'format-align-right' : 'format-align-center'} size={23} color={theme.colors.text_primary} />
+                  </Pressable>
+                ))}
+                <Pressable accessibilityRole="button" accessibilityLabel={picking ? 'Preparing image' : 'Change image'}
+                  disabled={picking} onPress={() => void chooseImage()} style={[styles.toolbarButton, picking && styles.disabledButton]}>
+                  <MaterialCommunityIcons name="image-edit-outline" size={23} color={theme.colors.text_primary} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Remove image" disabled={picking} onPress={() => {
+                  setImage(null);
+                  setImageWidth(null);
+                  setImageHeight(null);
+                  setImageAlignment('center');
+                  setImageTint(null);
+                  setImageGradient(null);
+                  setImageBackground('');
+                  setColourOpen(false);
+                  setBackgroundOpen(false);
+                }} style={[styles.toolbarButton, picking && styles.disabledButton]}>
+                  <MaterialCommunityIcons name="image-remove-outline" size={23} color={theme.colors.text_primary} />
                 </Pressable>
               </View>
             </View>
@@ -225,30 +256,26 @@ export default function GroupEditorScreen({
                 </Pressable>
               ))}
             </View>}
-            <Text style={styles.label}>Alignment</Text>
-            <View style={styles.sizeChoices}>
-              {(['left', 'center', 'right'] as const).map((alignment) => (
-                <Pressable key={alignment} accessibilityRole="radio" accessibilityState={{ checked: imageAlignment === alignment }} aria-checked={imageAlignment === alignment}
-                  onPress={() => setImageAlignment(alignment)} style={[styles.sizeChoice, imageAlignment === alignment && styles.selectedChoice]}>
-                  <Text style={styles.cancelText}>{alignment === 'center' ? 'Centre' : alignment === 'left' ? 'Left' : 'Right'}</Text>
-                </Pressable>
-              ))}
-            </View>
+            {backgroundOpen && <>
+              <Text style={styles.label}>Background colour behind the image</Text>
+              <View style={styles.sizeChoices}>
+                {([['None', ''], ['Black', '#000000'], ['White', '#FFFFFF']] as const).map(([label, colour]) => (
+                  <Pressable key={label} accessibilityRole="radio" accessibilityLabel={`Background ${label}`}
+                    accessibilityState={{ checked: imageBackground.toUpperCase() === colour }} aria-checked={imageBackground.toUpperCase() === colour}
+                    onPress={() => setImageBackground(colour)} style={[styles.sizeChoice, imageBackground.toUpperCase() === colour && styles.selectedChoice]}>
+                    <Text style={styles.cancelText}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <TextInput value={imageBackground} onChangeText={setImageBackground} autoCapitalize="characters"
+                placeholder="#RRGGBB" placeholderTextColor={theme.colors.text_secondary} style={styles.input}
+                accessibilityLabel="Background colour hex" />
+              {!backgroundValid && <Text accessibilityRole="alert" style={styles.helpText}>Enter a colour as #RRGGBB or clear it.</Text>}
+            </>}
           </>}
           <Text style={styles.helpText}>New images are reduced to at most 1024 pixels on their longest side to save storage.</Text>
-          <Pressable accessibilityRole="button" disabled={picking} onPress={() => void chooseImage()} style={styles.imageButton}>
-            <Text style={styles.cancelText}>{picking ? 'Preparing image...' : image ? 'Change image' : 'Add image'}</Text>
-          </Pressable>
-          {image && <Pressable accessibilityRole="button" disabled={picking} onPress={() => {
-            setImage(null);
-            setImageWidth(null);
-            setImageHeight(null);
-            setImageAlignment('center');
-            setImageTint(null);
-            setImageGradient(null);
-            setColourOpen(false);
-          }} style={styles.imageButton}>
-            <Text style={styles.cancelText}>Remove image</Text>
+          {!image && <Pressable accessibilityRole="button" disabled={picking} onPress={() => void chooseImage()} style={styles.imageButton}>
+            <Text style={styles.cancelText}>{picking ? 'Preparing image...' : 'Add image'}</Text>
           </Pressable>}
         </ScrollView>
 
@@ -259,8 +286,8 @@ export default function GroupEditorScreen({
           <Pressable
             accessibilityRole="button"
             onPress={save}
-            disabled={!name.trim() || picking}
-            style={[styles.saveButton, (!name.trim() || picking) && styles.disabledButton]}
+            disabled={!name.trim() || picking || !backgroundValid}
+            style={[styles.saveButton, (!name.trim() || picking || !backgroundValid) && styles.disabledButton]}
           >
             <Text style={styles.saveText}>{group ? 'Save group' : 'Create group'}</Text>
           </Pressable>
@@ -335,11 +362,12 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   toolbarButton: {
     width: 44,
     height: 44,
-    borderRadius: 8,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: theme.colors.border_contrast,
+    backgroundColor: theme.colors.surface_card,
   },
   sizeChoices: {
     flexDirection: 'row',

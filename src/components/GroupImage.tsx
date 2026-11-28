@@ -12,12 +12,13 @@ type Props = {
   alignment?: GroupImageAlignment | null;
   tint?: GroupImageTint | null;
   gradient?: GroupImageGradient | null;
+  background?: string | null;
   accessibilityLabel: string;
   onDimensions?: (uri: string, width: number, height: number) => void;
   onLayout?: (event: LayoutChangeEvent) => void;
 };
 
-export default function GroupImage({ uri, width, height, alignment, tint, gradient, accessibilityLabel, onDimensions, onLayout }: Props) {
+export default function GroupImage({ uri, width, height, alignment, tint, gradient, background, accessibilityLabel, onDimensions, onLayout }: Props) {
   const [dimensions, setDimensions] = useState<{ uri: string; ratio: number } | null>(null);
   const [layout, setLayout] = useState({ width: 0, height: 0 });
   useEffect(() => {
@@ -46,6 +47,8 @@ export default function GroupImage({ uri, width, height, alignment, tint, gradie
         onLayout?.(event);
       }}
     >
+      {visibleHeight > 0 && background && <View pointerEvents="none" testID="group-image-background"
+        style={[overlayStyle, { backgroundColor: background }]} />}
       <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessible={false} />
       {visibleHeight > 0 && tint && <View pointerEvents="none" testID="group-image-tint"
         style={[overlayStyle, { backgroundColor: tint === 'warm' ? 'rgba(255, 164, 64, 0.25)' : 'rgba(64, 145, 255, 0.25)' }]} />}

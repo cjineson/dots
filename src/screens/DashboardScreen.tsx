@@ -995,7 +995,7 @@ export default function DashboardScreen({
                   {(group.image || (!collapsed && group.description)) && (
                     <View style={styles.groupDetails}>
                       {group.image && <GroupImage uri={group.image} width={group.image_width} height={group.image_height}
-                        alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient}
+                        alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient} background={group.image_background}
                         accessibilityLabel={`${group.name} group image`} />}
                       {!collapsed && group.description && <Text style={styles.groupDescription}>{group.description}</Text>}
                     </View>

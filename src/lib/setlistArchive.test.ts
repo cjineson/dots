@@ -529,14 +529,17 @@ test('group descriptions and images round-trip and invalid details are rejected'
   const group = {
     id: 'group-1', name: 'The Band', order_index: 0,
     description: 'Our group', image: 'data:image/png;base64,AAAA', image_width: 220, image_height: 90, image_alignment: 'right' as const,
-    image_tint: 'warm' as const, image_gradient: 'dark' as const,
+    image_tint: 'warm' as const, image_gradient: 'dark' as const, image_background: '#123456',
   };
   const archive = createSetlistArchive(setlists, [group]);
   assert.deepEqual(parseSetlistArchive(JSON.stringify(archive)).groupDetails, [
-    { name: group.name, description: group.description, image: group.image, image_width: 220, image_height: 90, image_alignment: 'right', image_tint: 'warm', image_gradient: 'dark' },
+    { name: group.name, description: group.description, image: group.image, image_width: 220, image_height: 90, image_alignment: 'right', image_tint: 'warm', image_gradient: 'dark', image_background: '#123456' },
   ]);
   assert.throws(() => parseSetlistArchive(JSON.stringify({
     ...archive, groupDetails: [{ ...archive.groupDetails![0], image_tint: 'invalid' }],
+  })), /invalid group details/);
+  assert.throws(() => parseSetlistArchive(JSON.stringify({
+    ...archive, groupDetails: [{ ...archive.groupDetails![0], image_background: 'red' }],
   })), /invalid group details/);
   archive.groupDetails![0].image_width = 0;
   assert.throws(() => parseSetlistArchive(JSON.stringify(archive)), /invalid group details/);
