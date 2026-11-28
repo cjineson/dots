@@ -94,6 +94,7 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await expect(page.getByLabel('Group image preview')).toHaveCSS('width', '200px');
   await expect(page.getByLabel('Group image preview')).toHaveCSS('align-self', 'flex-start');
   const preview = page.getByLabel('Group image preview');
+  const previewContainer = page.getByTestId('group-image-preview-container');
   const handle = page.getByLabel('Resize group image');
   await expect(handle).toBeVisible();
   const drag = async (dx: number, dy: number) => {
@@ -150,30 +151,29 @@ test('group images are optimized and display dimensions can be adjusted', async 
   expect(parseInt(selectedColor.slice(1, 3), 16)).toBeLessThan(10);
   expect(parseInt(selectedColor.slice(3, 5), 16)).toBeGreaterThan(240);
   expect(parseInt(selectedColor.slice(5, 7), 16)).toBeGreaterThan(240);
-  await expect(preview.getByTestId('group-image-background')).toBeVisible();
+  await expect(previewContainer).toHaveCSS('background-color', `rgb(${parseInt(selectedColor.slice(1, 3), 16)}, ${parseInt(selectedColor.slice(3, 5), 16)}, ${parseInt(selectedColor.slice(5, 7), 16)})`);
   await page.getByLabel('Background colour hex').fill('#123');
   await expect(page.getByRole('button', { name: 'Create group' })).toBeDisabled();
   await expect(page.getByRole('alert')).toContainText('#RRGGBB');
   await page.getByLabel('Background colour hex').fill('#ABCDEF');
-  await expect(preview.getByTestId('group-image-background')).toHaveCSS('background-color', 'rgb(171, 205, 239)');
+  await expect(previewContainer).toHaveCSS('background-color', 'rgb(171, 205, 239)');
   await expect(preview.locator('img')).toHaveCount(1);
-  expect(await preview.evaluate((element) => {
-    const background = element.querySelector('[data-testid="group-image-background"]');
-    const image = element.querySelector('img');
-    return !!background && !!image && !!(background.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING);
-  })).toBe(true);
+  expect((await previewContainer.boundingBox())!.width).toBeGreaterThan(width);
   await page.getByRole('radio', { name: 'Right' }).click();
   await expect(page.getByLabel('Group image preview')).toHaveCSS('align-self', 'flex-end');
   await page.getByRole('button', { name: 'Create group' }).click();
   await expect(page.getByText('Ready for the stage')).toBeVisible();
   const dashboardImage = page.getByLabel('The Band group image');
+  const dashboardContainer = dashboardImage.locator('..');
   await expect(dashboardImage).toBeVisible();
   await expect(dashboardImage).toHaveCSS('width', `${width}px`);
   await expect(dashboardImage).toHaveCSS('height', `${height}px`);
   await expect(dashboardImage).toHaveCSS('align-self', 'flex-end');
   await expect(dashboardImage.getByTestId('group-image-tint')).toBeVisible();
   await expect(dashboardImage.getByTestId('group-image-gradient')).toBeVisible();
-  await expect(dashboardImage.getByTestId('group-image-background')).toHaveCSS('background-color', 'rgb(171, 205, 239)');
+  await expect(dashboardContainer).toHaveCSS('background-color', 'rgb(171, 205, 239)');
+  await expect(dashboardContainer.getByText('Ready for the stage')).toHaveCSS('color', 'rgb(0, 0, 0)');
+  expect((await dashboardContainer.boundingBox())!.width).toBeGreaterThan(width);
   await page.getByRole('button', { name: 'Collapse The Band group' }).click();
   await expect(dashboardImage).toBeVisible();
   await expect(dashboardImage).toHaveCSS('height', `${height}px`);
@@ -188,9 +188,9 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await page.getByRole('button', { name: 'Background colour' }).click();
   await expect(page.getByLabel('Background colour hex')).toHaveValue('#ABCDEF');
   await page.getByRole('radio', { name: 'Background None' }).click();
-  await expect(page.getByLabel('Group image preview').getByTestId('group-image-background')).toHaveCount(0);
+  await expect(previewContainer).not.toHaveCSS('background-color', 'rgb(171, 205, 239)');
   await page.getByRole('radio', { name: 'Background White' }).click();
-  await expect(page.getByLabel('Group image preview').getByTestId('group-image-background')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(previewContainer).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.getByRole('button', { name: 'Image gradient' }).click();
   await expect(page.getByRole('radio', { name: 'Dark bottom' })).toBeChecked();
   await page.getByRole('radio', { name: 'Dark top' }).click();
@@ -211,7 +211,8 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await touch.detach();
   await page.getByRole('button', { name: 'Save group' }).click();
   await expect.poll(async () => parseFloat(await dashboardImage.evaluate((element) => getComputedStyle(element).width))).toBeGreaterThan(width);
-  await expect(dashboardImage.getByTestId('group-image-background')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(dashboardContainer).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(dashboardContainer.getByText('Ready for the stage')).toHaveCSS('color', 'rgb(0, 0, 0)');
   await page.getByRole('button', { name: 'Edit The Band group' }).click();
   await page.getByRole('button', { name: 'Background colour' }).click();
   await expect(page.getByRole('radio', { name: 'Background White' })).toBeChecked();
@@ -222,6 +223,11 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await expect(page.getByRole('radio', { name: 'Dark top' })).toBeChecked();
   await page.getByRole('radio', { name: 'None', exact: true }).click();
   await expect(page.getByLabel('Group image preview').getByTestId('group-image-gradient')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Background colour' }).click();
+  await page.getByRole('radio', { name: 'Background Black' }).click();
+  await page.getByRole('button', { name: 'Save group' }).click();
+  await expect(dashboardContainer).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(dashboardContainer.getByText('Ready for the stage')).toHaveCSS('color', 'rgb(255, 255, 255)');
 });
 
 test('snapshot import previews and merges a changed song', async ({ page }) => {

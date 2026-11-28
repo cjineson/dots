@@ -27,6 +27,7 @@ import SongSearchPanel from '../components/SongSearchPanel';
 import SongTags from '../components/SongTags';
 import { useTheme } from '../themeContext';
 import { TAG_COLORS } from '../lib/cueDocument';
+import { groupImageBackgroundTextColor } from '../lib/groupDetails';
 import { hasMapTarget, openInMaps } from '../lib/maps';
 import { NOTE_ICON, SONG_ICON } from '../lib/noteTitle';
 import { displaySongTitle } from '../lib/songTitle';
@@ -993,11 +994,11 @@ export default function DashboardScreen({
                     </Pressable>
                   </View>
                   {(group.image || (!collapsed && group.description)) && (
-                    <View style={styles.groupDetails}>
+                    <View style={[styles.groupDetails, group.image && group.image_background ? { backgroundColor: group.image_background } : null]}>
                       {group.image && <GroupImage uri={group.image} width={group.image_width} height={group.image_height}
-                        alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient} background={group.image_background}
+                        alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient}
                         accessibilityLabel={`${group.name} group image`} />}
-                      {!collapsed && group.description && <Text style={styles.groupDescription}>{group.description}</Text>}
+                      {!collapsed && group.description && <Text style={[styles.groupDescription, group.image && group.image_background ? { color: groupImageBackgroundTextColor(group.image_background) } : null]}>{group.description}</Text>}
                     </View>
                   )}
                 </View>

@@ -172,10 +172,10 @@ export default function GroupEditorScreen({
           />
           <Text style={styles.label}>Group image</Text>
           {image && <Text style={styles.helpText}>Dashboard preview</Text>}
-            <View style={styles.preview} onLayout={(event) =>
+            <View testID="group-image-preview-container" style={[styles.preview, image && backgroundValid && imageBackground ? { backgroundColor: imageBackground } : null]} onLayout={(event) =>
               setAvailableWidth(Math.max(1, Math.min(MAX_GROUP_IMAGE_DISPLAY_SIZE, Math.round(event.nativeEvent.layout.width - 24))))}>
               {image && <GroupImage uri={image} width={imageWidth}
-                height={imageHeight} alignment={imageAlignment} tint={imageTint} gradient={imageGradient} background={backgroundValid ? imageBackground : null}
+                height={imageHeight} alignment={imageAlignment} tint={imageTint} gradient={imageGradient}
                 accessibilityLabel="Group image preview" onDimensions={handleDimensions}
                 onLayout={(event) => setImageLayout(event.nativeEvent.layout)} />}
               {image && imageLayout && ratio && visibleWidth > 0 && visibleHeight > 0 && (

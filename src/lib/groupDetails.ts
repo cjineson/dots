@@ -43,6 +43,14 @@ export function isGroupImageBackground(value: unknown): value is string | null |
   return value == null || typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 }
 
+export function groupImageBackgroundTextColor(background: string): string {
+  const channels = [1, 3, 5].map((offset) => {
+    const channel = parseInt(background.slice(offset, offset + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722 > 0.179 ? '#000000' : '#FFFFFF';
+}
+
 export function groupImageDisplayStyle(width?: number | null, height?: number | null, alignment?: GroupImageAlignment | null, aspectRatio?: number) {
   const displayHeight = height ?? DEFAULT_GROUP_IMAGE_HEIGHT;
   const imageWidth: number | '100%' = aspectRatio ? Math.min(width ?? Infinity, displayHeight * aspectRatio) : width ?? '100%';
