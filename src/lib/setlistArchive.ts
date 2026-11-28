@@ -13,7 +13,7 @@ import type {
 import { parseCueDocument, validateCueDocument } from './cueDocument';
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from './fontSize';
 import { parseStoredSongTags, validateSongTags } from './songTags';
-import { isGroupImage, isGroupImageAlignment, isGroupImageBackground, isGroupImageDisplaySize, isGroupImageGradient, isGroupImageTint } from './groupDetails';
+import { isGroupImage, isGroupImageAlignment, isGroupImageBackground, isGroupImageDisplaySize, isGroupImageGradient, isGroupImageTint, isImageCrop } from './groupDetails';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -56,6 +56,7 @@ export function createSetlistArchive(
         ...(group.image_tint != null ? { image_tint: group.image_tint } : {}),
         ...(group.image_gradient != null ? { image_gradient: group.image_gradient } : {}),
         ...(group.image_background != null ? { image_background: group.image_background } : {}),
+        ...(group.image_crop != null ? { image_crop: group.image_crop } : {}),
       })),
     } : {}),
     songs: songs.map((song) => exportSong(song, includeCues)),
@@ -218,7 +219,8 @@ export function parseSetlistArchive(json: string): ImportedLibrary {
           !(details.image === null || isGroupImage(details.image)) ||
           !isGroupImageDisplaySize(details.image_width) || !isGroupImageDisplaySize(details.image_height) ||
           !isGroupImageAlignment(details.image_alignment) || !isGroupImageTint(details.image_tint) ||
-          !isGroupImageGradient(details.image_gradient) || !isGroupImageBackground(details.image_background)) {
+          !isGroupImageGradient(details.image_gradient) || !isGroupImageBackground(details.image_background) ||
+          !isImageCrop(details.image_crop) || details.image_crop != null && !details.image) {
         throw new Error('The Dots export has invalid group details.');
       }
       seen.add(normalizedName);
@@ -228,7 +230,8 @@ export function parseSetlistArchive(json: string): ImportedLibrary {
         ...(details.image_alignment != null ? { image_alignment: details.image_alignment } : {}),
         ...(details.image_tint != null ? { image_tint: details.image_tint } : {}),
         ...(details.image_gradient != null ? { image_gradient: details.image_gradient } : {}),
-        ...(details.image_background != null ? { image_background: details.image_background } : {}) };
+        ...(details.image_background != null ? { image_background: details.image_background } : {}),
+        ...(details.image_crop != null ? { image_crop: details.image_crop } : {}) };
     });
   }
 

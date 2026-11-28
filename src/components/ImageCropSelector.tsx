@@ -1,160 +1,90 @@
-import React, { useState } from 'react';
-import { View, Pressable, StyleSheet, Image } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, Pressable, StyleSheet, Image, Text } from 'react-native';
+import type { GestureResponderEvent } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { moveImageCrop } from '../lib/groupDetails';
+import { useTheme } from '../themeContext';
 import type { ImageCrop } from '../types';
 
 type Props = {
   uri: string;
-  imageWidth: number;
-  imageHeight: number;
+  ratio: number;
   crop: ImageCrop | null;
   onChange: (crop: ImageCrop | null) => void;
+  onInteracting: (interacting: boolean) => void;
   onDone: () => void;
 };
 
-const MIN_SIZE = 30;
+type Mode = 'move' | 'resize-se' | 'resize-nw';
+const FULL_IMAGE: ImageCrop = { x: 0, y: 0, width: 1, height: 1 };
+const HANDLE_SIZE = 44;
 
-export default function ImageCropSelector({ uri, imageWidth, imageHeight, crop, onChange, onDone }: Props) {
-  const [dragging, setDragging] = useState<'move' | 'resize-se' | 'resize-nw' | null>(null);
-  const [startState, setStartState] = useState<{ x: number; y: number; crop: ImageCrop } | null>(null);
+export default function ImageCropSelector({ uri, ratio, crop, onChange, onInteracting, onDone }: Props) {
+  const [availableWidth, setAvailableWidth] = useState(0);
+  const theme = useTheme();
+  const drag = useRef<{ mode: Mode; x: number; y: number; crop: ImageCrop } | null>(null);
+  const currentCrop = crop ?? FULL_IMAGE;
+  const displayWidth = Math.min(300, availableWidth, 300 * ratio);
+  const displayHeight = displayWidth / ratio;
 
-  const currentCrop = crop || { x: 0, y: 0, width: imageWidth, height: imageHeight };
-  const displayScale = 300 / Math.max(imageWidth, imageHeight);
-  const displayWidth = imageWidth * displayScale;
-  const displayHeight = imageHeight * displayScale;
-
-  const handlePointerDown = (type: 'move' | 'resize-se' | 'resize-nw', event: any) => {
-    const pageX = event.pageX;
-    const pageY = event.pageY;
-    setDragging(type);
-    setStartState({ x: pageX, y: pageY, crop: currentCrop });
+  const grant = (mode: Mode, event: GestureResponderEvent) => {
+    drag.current = { mode, x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, crop: currentCrop };
+    onInteracting(true);
   };
-
-  const handlePointerMove = (event: any) => {
-    if (!dragging || !startState) return;
-
-    const pageX = event.pageX;
-    const pageY = event.pageY;
-    const dx = (pageX - startState.x) / displayScale;
-    const dy = (pageY - startState.y) / displayScale;
-    const newCrop = { ...startState.crop };
-
-    if (dragging === 'move') {
-      newCrop.x = Math.max(0, Math.min(imageWidth - newCrop.width, startState.crop.x + dx));
-      newCrop.y = Math.max(0, Math.min(imageHeight - newCrop.height, startState.crop.y + dy));
-    } else if (dragging === 'resize-se') {
-      newCrop.width = Math.max(MIN_SIZE, Math.min(imageWidth - newCrop.x, startState.crop.width + dx));
-      newCrop.height = Math.max(MIN_SIZE, Math.min(imageHeight - newCrop.y, startState.crop.height + dy));
-    } else if (dragging === 'resize-nw') {
-      const newWidth = Math.max(MIN_SIZE, Math.min(startState.crop.width - dx, startState.crop.x + startState.crop.width));
-      const newHeight = Math.max(MIN_SIZE, Math.min(startState.crop.height - dy, startState.crop.y + startState.crop.height));
-      newCrop.x = startState.crop.x + (startState.crop.width - newWidth);
-      newCrop.y = startState.crop.y + (startState.crop.height - newHeight);
-      newCrop.width = newWidth;
-      newCrop.height = newHeight;
-    }
-
-    onChange(newCrop);
+  const move = (event: GestureResponderEvent) => {
+    const start = drag.current;
+    if (!start || displayWidth <= 0 || displayHeight <= 0) return;
+    onChange(moveImageCrop(start.crop, start.mode,
+      (event.nativeEvent.pageX - start.x) / displayWidth,
+      (event.nativeEvent.pageY - start.y) / displayHeight));
   };
-
-  const handlePointerUp = () => {
-    setDragging(null);
-    setStartState(null);
+  const finish = () => {
+    drag.current = null;
+    onInteracting(false);
   };
-
-  const cropX = currentCrop.x * displayScale;
-  const cropY = currentCrop.y * displayScale;
-  const cropWidth = currentCrop.width * displayScale;
-  const cropHeight = currentCrop.height * displayScale;
-
-  const handleReset = () => onChange(null);
+  const responders = (mode: Mode) => ({
+    onStartShouldSetResponder: () => true,
+    onMoveShouldSetResponder: () => true,
+    onResponderTerminationRequest: () => false,
+    onResponderGrant: (event: GestureResponderEvent) => grant(mode, event),
+    onResponderMove: move,
+    onResponderRelease: (event: GestureResponderEvent) => { move(event); finish(); },
+    onResponderTerminate: finish,
+  });
+  const x = currentCrop.x * displayWidth;
+  const y = currentCrop.y * displayHeight;
+  const width = currentCrop.width * displayWidth;
+  const height = currentCrop.height * displayHeight;
+  const handlePosition = (position: number, limit: number) =>
+    Math.max(0, Math.min(Math.max(0, limit - HANDLE_SIZE), position - HANDLE_SIZE / 2));
 
   return (
-    <View style={styles.container}>
-      <View
-        style={[styles.cropBox, { width: displayWidth, height: displayHeight }]}
-        onStartShouldSetResponder={() => true}
-        onMoveShouldSetResponder={() => dragging !== null}
-        onResponderMove={handlePointerMove}
-        onResponderRelease={handlePointerUp}
-        onResponderTerminate={handlePointerUp}
-      >
-        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
-
-        <View style={styles.cropAreaMask} pointerEvents="none">
-          <View style={[styles.darkOverlay, { width: cropX, height: displayHeight }]} />
-          <View style={[styles.darkOverlay, { width: displayWidth - cropX - cropWidth, height: displayHeight, marginLeft: cropWidth }]} />
-          <View style={[styles.darkOverlay, { width: displayWidth, height: cropY, position: 'absolute', top: 0 }]} />
-          <View style={[styles.darkOverlay, { width: displayWidth, height: displayHeight - cropY - cropHeight, position: 'absolute', bottom: 0 }]} />
+    <View style={styles.container} onLayout={(event) => setAvailableWidth(event.nativeEvent.layout.width)}>
+      <Text style={{ color: theme.colors.text_secondary }}>Drag the corners to crop, or drag inside the frame to move it.</Text>
+      {displayWidth > 0 && <View style={[styles.cropBox, { width: displayWidth, height: displayHeight }]}>
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="stretch" />
+        <View pointerEvents="none" style={[styles.overlay, { left: 0, top: 0, width: displayWidth, height: y }]} />
+        <View pointerEvents="none" style={[styles.overlay, { left: 0, top: y + height, width: displayWidth, height: displayHeight - y - height }]} />
+        <View pointerEvents="none" style={[styles.overlay, { left: 0, top: y, width: x, height }]} />
+        <View pointerEvents="none" style={[styles.overlay, { left: x + width, top: y, width: displayWidth - x - width, height }]} />
+        <View {...responders('move')} testID="crop-selection" accessibilityLabel="Move crop selection"
+          style={[styles.cropFrame, { left: x, top: y, width, height }]} />
+        <View {...responders('resize-nw')} accessibilityLabel="Resize crop from top left"
+          style={[styles.resizeHandle, { left: handlePosition(x, displayWidth), top: handlePosition(y, displayHeight) }]}>
+          <MaterialCommunityIcons name="circle" size={20} color="white" />
         </View>
-
-        <Pressable
-          onStartShouldSetResponder={() => true}
-          onResponderGrant={(e) => handlePointerDown('move', e.nativeEvent)}
-          onResponderMove={handlePointerMove}
-          onResponderRelease={handlePointerUp}
-          style={[
-            styles.cropFrame,
-            {
-              left: cropX,
-              top: cropY,
-              width: cropWidth,
-              height: cropHeight,
-            },
-          ]}
-        >
-          <View style={styles.gripperNW}>
-            <MaterialCommunityIcons name="circle" size={12} color="white" />
-          </View>
-          <View style={styles.gripperSE}>
-            <MaterialCommunityIcons name="circle" size={12} color="white" />
-          </View>
-        </Pressable>
-
-        <Pressable
-          onStartShouldSetResponder={() => true}
-          onResponderGrant={(e) => handlePointerDown('resize-nw', e.nativeEvent)}
-          onResponderMove={handlePointerMove}
-          onResponderRelease={handlePointerUp}
-          style={[
-            styles.resizeHandle,
-            {
-              left: cropX - 12,
-              top: cropY - 12,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons name="circle" size={24} color="white" />
-        </Pressable>
-
-        <Pressable
-          onStartShouldSetResponder={() => true}
-          onResponderGrant={(e) => handlePointerDown('resize-se', e.nativeEvent)}
-          onResponderMove={handlePointerMove}
-          onResponderRelease={handlePointerUp}
-          style={[
-            styles.resizeHandle,
-            {
-              right: displayWidth - cropX - cropWidth - 12,
-              bottom: displayHeight - cropY - cropHeight - 12,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons name="circle" size={24} color="white" />
-        </Pressable>
-      </View>
-
+        <View {...responders('resize-se')} accessibilityLabel="Resize crop from bottom right"
+          style={[styles.resizeHandle, { left: handlePosition(x + width, displayWidth), top: handlePosition(y + height, displayHeight) }]}>
+          <MaterialCommunityIcons name="circle" size={20} color="white" />
+        </View>
+      </View>}
       <View style={styles.buttonRow}>
-        <Pressable
-          onPress={handleReset}
-          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
-        >
+        <Pressable accessibilityRole="button" accessibilityLabel="Reset crop" onPress={() => onChange(null)}
+          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
           <MaterialCommunityIcons name="reload" size={18} color="white" />
         </Pressable>
-        <Pressable
-          onPress={onDone}
-          style={({ pressed }) => [styles.button, styles.buttonPrimary, pressed && styles.buttonPressed]}
-        >
+        <Pressable accessibilityRole="button" accessibilityLabel="Done cropping" onPress={onDone}
+          style={({ pressed }) => [styles.button, styles.buttonPrimary, pressed && styles.buttonPressed]}>
           <MaterialCommunityIcons name="check" size={18} color="white" />
         </Pressable>
       </View>
@@ -163,63 +93,13 @@ export default function ImageCropSelector({ uri, imageWidth, imageHeight, crop, 
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 12,
-  },
-  cropBox: {
-    position: 'relative',
-    backgroundColor: '#1a1a1a',
-    borderWidth: 1,
-    borderColor: '#444',
-  },
-  cropAreaMask: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  darkOverlay: {
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-  },
-  cropFrame: {
-    position: 'absolute',
-    borderWidth: 2,
-    borderColor: 'white',
-    borderStyle: 'solid',
-  },
-  gripperNW: {
-    position: 'absolute',
-    top: -6,
-    left: -6,
-  },
-  gripperSE: {
-    position: 'absolute',
-    bottom: -6,
-    right: -6,
-  },
-  resizeHandle: {
-    position: 'absolute',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 6,
-    backgroundColor: '#333',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  buttonPrimary: {
-    backgroundColor: '#007AFF',
-  },
-  buttonPressed: {
-    opacity: 0.6,
-  },
+  container: { gap: 12 },
+  cropBox: { position: 'relative', backgroundColor: '#1a1a1a', alignSelf: 'center' },
+  overlay: { position: 'absolute', backgroundColor: 'rgba(0, 0, 0, 0.6)' },
+  cropFrame: { position: 'absolute', borderWidth: 2, borderColor: 'white' },
+  resizeHandle: { position: 'absolute', width: HANDLE_SIZE, height: HANDLE_SIZE, justifyContent: 'center', alignItems: 'center' },
+  buttonRow: { flexDirection: 'row', gap: 8 },
+  button: { flex: 1, minHeight: 44, padding: 12, borderRadius: 6, backgroundColor: '#333', justifyContent: 'center', alignItems: 'center' },
+  buttonPrimary: { backgroundColor: '#007AFF' },
+  buttonPressed: { opacity: 0.6 },
 });

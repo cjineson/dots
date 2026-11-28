@@ -92,7 +92,8 @@ function GroupDetails({ group, collapsed, styles }: {
     setDimensions({ uri, ratio: width / height });
   }, []);
   const imageWidth = group.image && dimensions?.uri === group.image
-    ? Math.min(group.image_width ?? Infinity, (group.image_height ?? DEFAULT_GROUP_IMAGE_HEIGHT) * dimensions.ratio)
+    ? Math.min(group.image_width ?? Infinity, (group.image_height ?? DEFAULT_GROUP_IMAGE_HEIGHT) * dimensions.ratio *
+      (group.image_crop ? group.image_crop.width / group.image_crop.height : 1))
     : null;
   const alignment = group.image_alignment === 'left' ? 'flex-start' : group.image_alignment === 'right' ? 'flex-end' : 'center';
 
@@ -105,7 +106,7 @@ function GroupDetails({ group, collapsed, styles }: {
       ]}>
         {group.image && <View style={styles.groupImageContainer}>
           <GroupImage uri={group.image} width={group.image_width} height={group.image_height}
-            alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient}
+            alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient} crop={group.image_crop}
             accessibilityLabel={`${group.name} group image`} onDimensions={handleDimensions} />
         </View>}
         {!collapsed && group.description && <Text style={[styles.groupDescription, group.image && group.image_background ? { color: groupImageBackgroundTextColor(group.image_background) } : null]}>{group.description}</Text>}
