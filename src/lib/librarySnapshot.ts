@@ -1,8 +1,12 @@
 import { flattenCueDocument, parseCueDocument, validateCueDocument } from './cueDocument';
-import { MAX_FONT_SIZE, MIN_FONT_SIZE } from './fontSize';
+import { clampTagSize, MAX_FONT_SIZE, MIN_FONT_SIZE } from './fontSize';
 import { validateSongTags } from './songTags';
 import { isGroupImage, isGroupImageAlignment, isGroupImageBackground, isGroupImageDisplaySize, isGroupImageGradient, isGroupImageTint } from './groupDetails';
 import type { GroupImageAlignment, GroupImageGradient, GroupImageTint } from '../types';
+import type { DashboardExpansionState } from '../types';
+import { DEFAULT_SETTINGS, parseSettings, settingStorageKey } from './settings';
+import type { AppSettings } from './settings';
+import type { ThemePreference } from '../themeContext';
 
 export type SnapshotGroup = { id: string; name: string; order_index: number; description?: string | null; image?: string | null; image_width?: number | null; image_height?: number | null; image_alignment?: GroupImageAlignment | null; image_tint?: GroupImageTint | null; image_gradient?: GroupImageGradient | null; image_background?: string | null };
 export type SnapshotSong = {
@@ -35,11 +39,19 @@ export type SnapshotSetlist = {
 };
 export type LibrarySnapshot = {
   format: 'dots-library-snapshot';
-  version: 1;
+  version: 1 | 2;
   exportedAt: string;
   groups: SnapshotGroup[];
   songs: SnapshotSong[];
   setlists: SnapshotSetlist[];
+  preferences?: SnapshotPreferences;
+};
+
+export type SnapshotPreferences = {
+  settings: Partial<AppSettings>;
+  themePreference?: ThemePreference;
+  tagSize?: number;
+  dashboardExpansion?: DashboardExpansionState;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -72,10 +84,48 @@ function groupNameKey(name: string): string {
 
 export function parseLibrarySnapshot(json: string): LibrarySnapshot {
   const value: unknown = JSON.parse(json);
-  if (!isRecord(value) || value.format !== 'dots-library-snapshot' || value.version !== 1 ||
+  if (!isRecord(value) || value.format !== 'dots-library-snapshot' || value.version !== 1 && value.version !== 2 ||
       typeof value.exportedAt !== 'string' || !Number.isFinite(Date.parse(value.exportedAt)) ||
       !Array.isArray(value.groups) || !Array.isArray(value.songs) || !Array.isArray(value.setlists)) {
     throw new Error('This is not a supported Dots library snapshot.');
+  }
+
+  if (value.version === 2 && value.preferences === undefined) {
+    throw new Error('The snapshot is missing device preferences.');
+  }
+  if (value.preferences !== undefined) {
+    const preferences = value.preferences;
+    if (!isRecord(preferences) || !isRecord(preferences.settings) ||
+        preferences.themePreference !== undefined && (typeof preferences.themePreference !== 'string' ||
+          !['dark', 'light', 'system'].includes(preferences.themePreference)) ||
+        preferences.tagSize !== undefined && (typeof preferences.tagSize !== 'number' ||
+          !Number.isFinite(preferences.tagSize) || clampTagSize(preferences.tagSize) !== preferences.tagSize)) {
+      throw new Error('The snapshot contains invalid device preferences.');
+    }
+    const keys = Object.keys(DEFAULT_SETTINGS) as (keyof AppSettings)[];
+    const stored: Record<string, string> = {};
+    for (const [key, setting] of Object.entries(preferences.settings)) {
+      if (!keys.includes(key as keyof AppSettings) ||
+          setting !== null && typeof setting !== 'boolean' && typeof setting !== 'string' &&
+          (typeof setting !== 'number' || !Number.isFinite(setting))) {
+        throw new Error('The snapshot contains an unsupported or invalid setting.');
+      }
+      if (setting !== null) stored[settingStorageKey(key as keyof AppSettings)] = String(setting);
+    }
+    const parsed = parseSettings(stored);
+    for (const [key, setting] of Object.entries(preferences.settings)) {
+      if (parsed[key as keyof AppSettings] !== setting) {
+        throw new Error(`The snapshot contains an invalid setting: ${key}.`);
+      }
+    }
+    if (preferences.dashboardExpansion !== undefined) {
+      const state = preferences.dashboardExpansion;
+      if (!isRecord(state) || !isRecord(state.expandedSetlists) || !isRecord(state.collapsedGroups) ||
+          Object.values(state.expandedSetlists).some((entry) => entry !== true) ||
+          Object.values(state.collapsedGroups).some((entry) => entry !== true)) {
+        throw new Error('The snapshot contains invalid dashboard preferences.');
+      }
+    }
   }
 
   const groupIds = new Set<string>();
@@ -143,7 +193,52 @@ export function parseLibrarySnapshot(json: string): LibrarySnapshot {
     }
     setlistIds.add(setlist.id);
   }
+  if (isRecord(value.preferences) && isRecord(value.preferences.dashboardExpansion)) {
+    const state = value.preferences.dashboardExpansion;
+    if (Object.keys(state.expandedSetlists as object).some((id) => !setlistIds.has(id)) ||
+        Object.keys(state.collapsedGroups as object).some((id) => id !== 'standalone-songs' && !groupIds.has(id))) {
+      throw new Error('The snapshot contains dashboard preferences for missing items.');
+    }
+  }
   return value as LibrarySnapshot;
+}
+
+function remapPreferences(
+  preferences: SnapshotPreferences | undefined,
+  groupIds: Map<string, string>,
+  setlistIds: Map<string, string>,
+): SnapshotPreferences | undefined {
+  if (!preferences?.dashboardExpansion) return preferences;
+  const { expandedSetlists, collapsedGroups } = preferences.dashboardExpansion;
+  return {
+    ...preferences,
+    dashboardExpansion: {
+      expandedSetlists: Object.fromEntries(Object.keys(expandedSetlists).map((id) => [setlistIds.get(id) ?? id, true])),
+      collapsedGroups: Object.fromEntries(Object.keys(collapsedGroups).map((id) => [id === 'standalone-songs' ? id : groupIds.get(id) ?? id, true])),
+    },
+  };
+}
+
+function combinePreferences(local: LibrarySnapshot, incoming: LibrarySnapshot): SnapshotPreferences | undefined {
+  const preferences = incoming.preferences;
+  const incomingState = preferences?.dashboardExpansion;
+  if (!preferences || !incomingState) return preferences;
+  const localState = local.preferences?.dashboardExpansion;
+  const incomingGroups = new Set(incoming.groups.map(({ id }) => id));
+  const incomingSetlists = new Set(incoming.setlists.map(({ id }) => id));
+  return {
+    ...preferences,
+    dashboardExpansion: {
+      expandedSetlists: {
+        ...Object.fromEntries(Object.entries(localState?.expandedSetlists ?? {}).filter(([id]) => !incomingSetlists.has(id))),
+        ...incomingState.expandedSetlists,
+      },
+      collapsedGroups: {
+        ...Object.fromEntries(Object.entries(localState?.collapsedGroups ?? {}).filter(([id]) => id !== 'standalone-songs' && !incomingGroups.has(id))),
+        ...incomingState.collapsedGroups,
+      },
+    },
+  };
 }
 
 export type SnapshotConflict = {
@@ -264,6 +359,7 @@ export function mapSnapshotMatches(
   const groupId = (id: string | null) => id === null ? null : ids.group.get(id) ?? id;
   return {
     ...incoming,
+    preferences: remapPreferences(incoming.preferences, ids.group, ids.setlist),
     groups: incoming.groups.map((group) => ({ ...group, id: ids.group.get(group.id) ?? group.id })),
     songs: incoming.songs.map((song) => ({
       ...song, id: ids.song.get(song.id) ?? song.id, group_id: groupId(song.group_id),
@@ -337,6 +433,7 @@ export function mergeLibrarySnapshots(
   const named = uniqueGroupNames(mergeRecords('group', local.groups, inheritGroupDetails(local.groups, incoming.groups)));
   const snapshot: LibrarySnapshot = {
     ...local,
+    preferences: combinePreferences(local, incoming) ?? local.preferences,
     groups: named.groups,
     songs: mergeRecords('song', local.songs, inheritSongArtists(local.songs, incoming.songs)),
     setlists,
@@ -352,6 +449,7 @@ export function copyLibrarySnapshot(
 ): { snapshot: LibrarySnapshot; renamed: string[] } {
   const groupIds = new Map(incoming.groups.map(({ id }) => [id, makeId()]));
   const songIds = new Map(incoming.songs.map(({ id }) => [id, makeId()]));
+  const setlistIds = new Map(incoming.setlists.map(({ id }) => [id, makeId()]));
   const mappedId = (ids: Map<string, string>, id: string): string => {
     const mapped = ids.get(id);
     if (!mapped) throw new Error('The snapshot contains a missing reference.');
@@ -365,8 +463,15 @@ export function copyLibrarySnapshot(
     ...local.groups,
     ...incoming.groups.map((group) => ({ ...group, id: mappedId(groupIds, group.id) })),
   ]);
+  const mappedIncoming: LibrarySnapshot = {
+    ...incoming,
+    groups: incoming.groups.map((group) => ({ ...group, id: mappedId(groupIds, group.id) })),
+    setlists: incoming.setlists.map((setlist) => ({ ...setlist, id: mappedId(setlistIds, setlist.id) })),
+    preferences: remapPreferences(incoming.preferences, groupIds, setlistIds),
+  };
   const snapshot: LibrarySnapshot = {
     ...local,
+    preferences: combinePreferences(local, mappedIncoming) ?? local.preferences,
     groups: named.groups,
     songs: [
       ...local.songs,
@@ -376,7 +481,7 @@ export function copyLibrarySnapshot(
       ...local.setlists,
       ...incoming.setlists.map((setlist) => ({
         ...setlist,
-        id: makeId(),
+        id: mappedId(setlistIds, setlist.id),
         group_id: groupId(setlist.group_id),
         items: setlist.items.map((item): SnapshotItem => item.kind === 'song'
           ? { ...item, id: mappedId(songIds, item.id) }

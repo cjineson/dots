@@ -40,7 +40,8 @@ updates as you adjust them. Filling may crop the image. Remove the image
 to change the background colour. Colour changes preview and save as you choose them.
 Cards across the app show the softened background when one is set; group-specific
 image background colours, input fields, dialogs and native navigation headers retain
-their own surfaces. Background settings are device-local and reset with settings.
+their own surfaces. Background settings reset with settings and can optionally
+be copied to another device in a full-library snapshot.
 When centred at 100% the whole background image fits on screen; moving or enlarging it
 can crop its edges.
 

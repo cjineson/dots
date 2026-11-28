@@ -833,12 +833,15 @@ export default function App() {
             incoming={snapshotPreview.incoming}
             onCancel={() => setSnapshotPreview(null)}
             onBackup={handleExportSnapshot}
-            onApply={(snapshot) => {
-              replaceLibrarySnapshot(snapshot, snapshotPreview.local);
+            onApply={(snapshot, applyPreferences) => {
+              replaceLibrarySnapshot(snapshot, snapshotPreview.local, applyPreferences);
               setSnapshotPreview(null);
               try {
                 refreshSetlists();
                 setDashboardExpansion(getDashboardExpansionState());
+                setSettings(getAppSettings());
+                setThemePreference(getThemePreference());
+                setTagSize(getTagSize());
               } catch (error) {
                 setStartupError(`The snapshot was imported, but the library could not be refreshed: ${error instanceof Error ? error.message : String(error)}`);
                 return;

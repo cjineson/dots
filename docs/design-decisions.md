@@ -39,7 +39,10 @@ PR numbers (`#n`) refer to the old `cjineson/gigbox` repo. The full PR descripti
   matching different IDs by unique name or identical non-empty song text. It
   retains local-only items and requires explicit record-level choices. Deletions
   are never inferred. Snapshots do not change the selective v6 archive or require
-  cloud accounts; device settings remain local.
+  cloud accounts. Version 2 snapshots also include device settings and dashboard
+  display state, applied only when explicitly selected; version 1 keeps local
+  preferences. Copy and merge remap incoming display IDs while preserving
+  local-only items. Older apps reject version 2 rather than dropping preferences.
 
 ## Views and interaction
 
@@ -66,7 +69,7 @@ PR numbers (`#n`) refer to the old `cjineson/gigbox` repo. The full PR descripti
 
 - `ThemeProvider`/`useTheme`; styles are built per theme with `createStyles(theme)` in `useMemo`. Never hard-code text or background colours (#30).
 - Palettes (stage, pretty, aqua, chill, beige, goth, forest, slate, clay, mono) each have dark and light variants chosen by the Dark/Light/System preference, plus a high-contrast overlay (#44, #45, #49). A stored `girlie` palette value migrates to Pretty.
-- Optional app backgrounds combine a colour, optimised local image (up to 3072 px on its longest side for iPad Pro displays, with the existing 20 MiB encoded limit) and gradient behind screens, softened with the active palette to protect readability. Optional blur and darkness filters affect only the image and default to off. Images fit centred in the screen at 100%; moving or enlarging them can crop them. Fill centres and scales the image to cover the screen, including images with very different aspect ratios. Image position and scale affect display only and use screen-relative offsets. App cards show the softened background when set; explicit group image background colours, input fields, dialogs and native navigation headers retain their own surfaces. Background settings are device-local.
+- Optional app backgrounds combine a colour, optimised local image (up to 3072 px on its longest side for iPad Pro displays, with the existing 20 MiB encoded limit) and gradient behind screens, softened with the active palette to protect readability. Optional blur and darkness filters affect only the image and default to off. Images fit centred in the screen at 100%; moving or enlarging them can crop them. Fill centres and scales the image to cover the screen, including images with very different aspect ratios. Image position and scale affect display only and use screen-relative offsets. App cards show the softened background when set; explicit group image background colours, input fields, dialogs and native navigation headers retain their own surfaces. Background settings can be transferred with a full-library snapshot.
 
 ## Things tried and reversed
 

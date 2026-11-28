@@ -56,12 +56,24 @@ export function getLibrarySnapshot(): LibrarySnapshot {
       ? { kind: 'song' as const, id: item.id, sort_order: item.sort_order }
       : item),
   }));
+  const expansion = getDashboardExpansionState();
   return parseLibrarySnapshot(JSON.stringify({
-    format: 'dots-library-snapshot', version: 1, exportedAt: new Date().toISOString(), groups, songs, setlists,
+    format: 'dots-library-snapshot', version: 2, exportedAt: new Date().toISOString(), groups, songs, setlists,
+    preferences: {
+      settings: getAppSettings(),
+      themePreference: getThemePreference(),
+      tagSize: getTagSize(),
+      dashboardExpansion: {
+        expandedSetlists: Object.fromEntries(Object.entries(expansion.expandedSetlists)
+          .filter(([id]) => setlists.some((setlist) => setlist.id === id))),
+        collapsedGroups: Object.fromEntries(Object.entries(expansion.collapsedGroups)
+          .filter(([id]) => id === 'standalone-songs' || groups.some((group) => group.id === id))),
+      },
+    },
   }));
 }
 
-export function replaceLibrarySnapshot(snapshot: LibrarySnapshot, expected: LibrarySnapshot): void {
+export function replaceLibrarySnapshot(snapshot: LibrarySnapshot, expected: LibrarySnapshot, applyPreferences = false): void {
   const validated = parseLibrarySnapshot(JSON.stringify(snapshot));
   db.withTransactionSync(() => {
     const current = getLibrarySnapshot();
@@ -94,7 +106,16 @@ export function replaceLibrarySnapshot(snapshot: LibrarySnapshot, expected: Libr
         }
       }
     }
-    const expansion = getDashboardExpansionState();
+    const preferences = applyPreferences ? validated.preferences : undefined;
+    if (preferences) {
+      for (const key of Object.keys(preferences.settings) as (keyof AppSettings)[]) {
+        const value = preferences.settings[key];
+        if (value !== undefined) saveAppSetting(key, value);
+      }
+      if (preferences.themePreference !== undefined) saveThemePreference(preferences.themePreference);
+      if (preferences.tagSize !== undefined) saveTagSize(preferences.tagSize);
+    }
+    const expansion = preferences?.dashboardExpansion ?? getDashboardExpansionState();
     const setlistIds = new Set(validated.setlists.map(({ id }) => id));
     const groupIds = new Set(validated.groups.map(({ id }) => id));
     saveDashboardExpansionState({
@@ -279,7 +300,13 @@ function seedBackupReminderDelay(): void {
 }
 
 export function getAppSettings(): AppSettings {
-  seedBackupReminderDelay();
+  const initialized = db.getFirstSync<{ key: string }>(
+    "SELECT key FROM app_migrations WHERE key = 'backup_reminder_initialized'",
+  );
+  if (!initialized) {
+    seedBackupReminderDelay();
+    db.runSync("INSERT INTO app_migrations (key) VALUES ('backup_reminder_initialized')");
+  }
   const rows = db.getAllSync<{ key: string; value: string }>('SELECT key, value FROM app_settings');
   return parseSettings(Object.fromEntries(rows.map((row) => [row.key, row.value])));
 }

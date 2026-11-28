@@ -19,7 +19,7 @@ type Props = {
   incoming: LibrarySnapshot;
   onCancel: () => void;
   onBackup: () => Promise<void>;
-  onApply: (snapshot: LibrarySnapshot) => void;
+  onApply: (snapshot: LibrarySnapshot, applyPreferences: boolean) => void;
 };
 
 function label(record: SnapshotConflict['local']): string {
@@ -59,6 +59,7 @@ export default function SnapshotImportScreen({ local, incoming, onCancel, onBack
   const [pending, setPending] = useState<{ title: string; message: string; snapshot: LibrarySnapshot; second: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [applyPreferences, setApplyPreferences] = useState(false);
 
   // Track which group fields were originally in the incoming snapshot (to detect omitted vs empty)
   const incomingGroupFields = useMemo(() => {
@@ -87,7 +88,12 @@ export default function SnapshotImportScreen({ local, incoming, onCancel, onBack
 
   const confirm = (title: string, message: string, snapshot: LibrarySnapshot, second = false) => {
     setError(null);
-    setPending({ title, message, snapshot, second });
+    setPending({
+      title,
+      message: `${message}\n\n${applyPreferences ? 'Settings and dashboard display state will be copied from the snapshot.' : 'Settings and dashboard display state will stay on this device.'}`,
+      snapshot,
+      second,
+    });
   };
   const applyCopy = () => {
     try {
@@ -169,7 +175,7 @@ export default function SnapshotImportScreen({ local, incoming, onCancel, onBack
             {button(pending.second ? 'Continue' : 'Confirm and apply', () => {
               if (pending.second) confirm('Really replace the library?', 'This cannot be undone without a separate backup.', pending.snapshot);
               else {
-                try { onApply(pending.snapshot); }
+                try { onApply(pending.snapshot, applyPreferences); }
                 catch (caught) { setError(`Snapshot import failed: ${caught instanceof Error ? caught.message : String(caught)}`); }
               }
             })}
@@ -177,7 +183,14 @@ export default function SnapshotImportScreen({ local, incoming, onCancel, onBack
           </View>
         ) : phase === 'overview' ? (
           <>
-            <Text style={styles.hint}>Manual transfer, not automatic sync. Settings stay on this device. Save a separate backup before changing your library.</Text>
+            <Text style={styles.hint}>Manual transfer, not automatic sync. Save a separate backup before changing your library.</Text>
+            {incoming.preferences ? (
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: applyPreferences }}
+                onPress={() => setApplyPreferences((current) => !current)} style={[styles.option, applyPreferences && styles.selected]}>
+                <MaterialCommunityIcons name={applyPreferences ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={applyPreferences ? theme.colors.accent_highlight : theme.colors.text_secondary} />
+                <Text style={styles.text}>Copy settings and dashboard display state</Text>
+              </Pressable>
+            ) : <Text style={styles.hint}>This older snapshot does not contain settings or dashboard display state.</Text>}
             {button('Export current library snapshot', () => {
               setError(null);
               setSharing(true);
@@ -187,7 +200,7 @@ export default function SnapshotImportScreen({ local, incoming, onCancel, onBack
             }, { secondary: true })}
             {button('Preview merge', () => setPhase(suggestions.length ? 'matches' : 'differences'))}
             {button('Add as copies', applyCopy, { secondary: true })}
-            {button('Replace current library', () => confirm('Replace entire library?', 'Everything in the current library that is not in this snapshot will be removed. Export a backup first. Settings stay on this device.', incoming, true), { secondary: true })}
+            {button('Replace current library', () => confirm('Replace entire library?', 'Everything in the current library that is not in this snapshot will be removed. Export a backup first.', incoming, true), { secondary: true })}
           </>
         ) : phase === 'matches' ? (
           <>

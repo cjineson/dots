@@ -61,6 +61,10 @@ test('wide background images can be enlarged beyond 200% to fill the screen', as
   await expect(fill).toBeEnabled();
   await fill.click();
   const preview = page.getByTestId('app-background-preview');
+  const imageToolbar = page.getByTestId('app-background-image-toolbar');
+  await expect(imageToolbar.getByRole('button', { name: 'App background image position options' })).toBeVisible();
+  await expect(imageToolbar.getByRole('button', { name: 'App background image filter options' })).toBeVisible();
+  await expect(imageToolbar.getByRole('button', { name: 'Make app background image larger' })).toBeVisible();
   const previewImage = page.getByTestId('app-background-preview-image');
   await expect.poll(async () => previewImage.evaluate((element) => {
     const matrix = new DOMMatrix(getComputedStyle(element).transform);
@@ -652,6 +656,70 @@ test('a full-width group image keeps the dashboard inset', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 860 });
   await expect.poll(async () => (await card.boundingBox())!.width).toBeCloseTo((await area.boundingBox())!.width, 0);
 });
+
+for (const mode of ['Replace current library', 'Add as copies', 'Preview merge'] as const) {
+test(`snapshot preferences transfer optionally through ${mode}`, async ({ page }) => {
+  await page.goto('/');
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 10;
+    return canvas.toDataURL('image/png');
+  });
+  const snapshot = {
+    format: 'dots-library-snapshot', version: 2, exportedAt: '2026-01-01T00:00:00.000Z',
+    groups: [{ id: 'group', name: 'Band', order_index: 0 }],
+    songs: [],
+    setlists: [{
+      id: 'one', name: 'First', order_index: 0, group_id: 'group', location: null, latitude: null,
+      longitude: null, notes: null, date: null, time: null, items: [],
+    }],
+    preferences: {
+      settings: { highContrast: true, backgroundColor: '#123456', backgroundImage: image,
+        backgroundImageBlur: 3, backgroundImageDarkness: 40, lastExportAt: null, backupSnoozedUntil: null },
+      themePreference: 'light', tagSize: 24,
+      dashboardExpansion: { expandedSetlists: { one: true }, collapsedGroups: { group: true } },
+    },
+  };
+  const openSnapshot = async () => {
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await (await chooser).setFiles({ name: 'library.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapshot)) });
+    await expect(page.getByRole('checkbox', { name: 'Copy settings and dashboard display state' })).not.toBeChecked();
+  };
+  const replace = async () => {
+    await page.getByRole('button', { name: 'Replace current library' }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm and apply' }).click();
+  };
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await openSnapshot();
+  await replace();
+  await expect(page.getByRole('switch', { name: 'High contrast' })).not.toBeChecked();
+  await openSnapshot();
+  await page.getByRole('checkbox', { name: 'Copy settings and dashboard display state' }).click();
+  if (mode === 'Replace current library') {
+    await replace();
+  } else {
+    await page.getByRole('button', { name: mode }).click();
+    if (mode === 'Preview merge') await page.getByRole('button', { name: 'Apply merge' }).click();
+    await page.getByRole('button', { name: 'Confirm and apply' }).click();
+  }
+  await expect(page.getByRole('switch', { name: 'High contrast' })).toBeChecked();
+  await expect(page.getByText('Last exported: Never')).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Tag size' }).locator('..').getByText('24', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Theme options' }).click();
+  await expect(page.getByRole('button', { name: 'Light theme' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'App background image options' }).click();
+  await expect(page.getByTestId('app-background-preview-image').locator('img')).toBeAttached();
+  await page.getByRole('button', { name: 'App background image filter options' }).click();
+  await expect(page.getByRole('slider', { name: 'Background image softness' }).locator('..').getByText('3', { exact: true })).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Background image darkness' }).locator('..').getByText('40', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Dashboard, back' }).click();
+  await expect(page.getByRole('button', { name: 'Dismiss backup reminder' })).toBeVisible();
+  await page.getByRole('button', { name: mode === 'Add as copies' ? 'Expand Band (2) group' : 'Expand Band group' }).click();
+  await expect(page.getByRole('button', { name: 'Collapse First' })).toBeVisible();
+});
+}
 
 test('snapshot import previews and merges a changed song', async ({ page }) => {
   const snapshot = (title: string) => ({

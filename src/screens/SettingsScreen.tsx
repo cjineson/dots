@@ -379,7 +379,8 @@ export default function SettingsScreen({
                   blurOverride={backgroundBlurDraft ?? undefined} darknessOverride={backgroundDarknessDraft ?? undefined} />
                 <MaterialCommunityIcons name="cursor-move" size={24} color={theme.colors.text_primary} />
               </View>
-              <View style={styles.backgroundToolbar}>
+              {imagePanel === 'position' && <Text style={styles.rowText}>Image size: {settings.backgroundImageScale}%</Text>}
+              <View testID="app-background-image-toolbar" style={styles.backgroundToolbar}>
                 {([
                   ['position', 'cursor-move', 'Position', 'App background image position options'],
                   ['filters', 'tune', 'Filters', 'App background image filter options'],
@@ -393,11 +394,7 @@ export default function SettingsScreen({
                     <Text style={styles.backgroundToolLabel}>{label}</Text>
                   </Pressable>
                 ))}
-              </View>
-              {imagePanel === 'position' && <>
-              <Text style={styles.rowText}>Image size: {settings.backgroundImageScale}%</Text>
-              <View style={styles.backgroundToolbar}>
-                {([
+                {imagePanel === 'position' && ([
                   ['minus', 'Smaller', 'Make app background image smaller', settings.backgroundImageScale <= 25, () => onSettingChange('backgroundImageScale', Math.max(25, settings.backgroundImageScale - 10))],
                   ['plus', 'Larger', 'Make app background image larger', settings.backgroundImageScale >= Number.MAX_SAFE_INTEGER, () => onSettingChange('backgroundImageScale', Math.min(Number.MAX_SAFE_INTEGER, settings.backgroundImageScale + 10))],
                   ['image-size-select-large', 'Fill', 'Fill screen with app background image', fillScale === null, () => {
@@ -426,7 +423,6 @@ export default function SettingsScreen({
                   </Pressable>
                 ))}
               </View>
-              </>}
               {imagePanel === 'filters' && <>
               <FontSizeZoomControl alwaysShowLabel size={settings.barSize} label="Background image softness"
                 value={backgroundBlurDraft ?? settings.backgroundImageBlur} min={0} max={15} step={1}
