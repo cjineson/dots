@@ -23,10 +23,14 @@ export type SetlistGroup = {
   image_width?: number | null;
   image_height?: number | null;
   image_alignment?: GroupImageAlignment | null;
+  image_tint?: GroupImageTint | null;
+  image_gradient?: GroupImageGradient | null;
 };
 
 export type GroupImageAlignment = 'left' | 'center' | 'right';
-export type GroupDetails = { description: string | null; image: string | null; image_width?: number | null; image_height?: number | null; image_alignment?: GroupImageAlignment | null };
+export type GroupImageTint = 'warm' | 'cool';
+export type GroupImageGradient = 'dark';
+export type GroupDetails = { description: string | null; image: string | null; image_width?: number | null; image_height?: number | null; image_alignment?: GroupImageAlignment | null; image_tint?: GroupImageTint | null; image_gradient?: GroupImageGradient | null };
 export type ArchiveGroupDetails = GroupDetails & { name: string };
 
 export type Song = {

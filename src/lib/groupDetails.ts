@@ -1,4 +1,4 @@
-import type { GroupImageAlignment } from '../types';
+import type { GroupImageAlignment, GroupImageGradient, GroupImageTint } from '../types';
 
 export const MAX_GROUP_IMAGE_LENGTH = 20 * 1024 * 1024;
 export const DEFAULT_GROUP_IMAGE_SIZE = 1024;
@@ -12,6 +12,14 @@ export function isGroupImageDisplaySize(value: unknown): value is number | null 
 
 export function isGroupImageAlignment(value: unknown): value is GroupImageAlignment | null | undefined {
   return value == null || value === 'left' || value === 'center' || value === 'right';
+}
+
+export function isGroupImageTint(value: unknown): value is GroupImageTint | null | undefined {
+  return value == null || value === 'warm' || value === 'cool';
+}
+
+export function isGroupImageGradient(value: unknown): value is GroupImageGradient | null | undefined {
+  return value == null || value === 'dark';
 }
 
 export function groupImageDisplayStyle(width?: number | null, height?: number | null, alignment?: GroupImageAlignment | null, aspectRatio?: number) {
