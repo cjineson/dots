@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
-import { groupImageDisplayStyle } from '../lib/groupDetails';
+import { GROUP_IMAGE_GRADIENTS, GROUP_IMAGE_TINTS, groupImageDisplayStyle } from '../lib/groupDetails';
 import type { GroupImageAlignment, GroupImageGradient, GroupImageTint } from '../types';
 
 type Props = {
@@ -51,9 +51,9 @@ export default function GroupImage({ uri, width, height, alignment, tint, gradie
         style={[overlayStyle, { backgroundColor: background }]} />}
       <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessible={false} />
       {visibleHeight > 0 && tint && <View pointerEvents="none" testID="group-image-tint"
-        style={[overlayStyle, { backgroundColor: tint === 'warm' ? 'rgba(255, 164, 64, 0.25)' : 'rgba(64, 145, 255, 0.25)' }]} />}
+        style={[overlayStyle, { backgroundColor: GROUP_IMAGE_TINTS[tint] }]} />}
       {visibleHeight > 0 && gradient && <LinearGradient pointerEvents="none" testID="group-image-gradient"
-        colors={['transparent', 'rgba(0, 0, 0, 0.55)']} style={overlayStyle} />}
+        colors={GROUP_IMAGE_GRADIENTS[gradient]} style={overlayStyle} />}
     </View>
   );
 }

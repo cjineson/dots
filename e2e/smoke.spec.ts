@@ -55,20 +55,39 @@ test('group images are optimized and display dimensions can be adjusted', async 
     context.fillRect(0, 0, canvas.width / 2, canvas.height);
     return canvas.toDataURL('image/png').split(',')[1];
   }, { width, height });
-  const upload = async (button: string, width: number, height: number) => {
+  const upload = async (width: number, height: number) => {
     const data = await image(width, height);
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: button }).click();
+    await page.getByRole('button', { name: 'Load image' }).click();
     await (await chooser).setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
     await expect(page.getByLabel('Group image preview')).toBeVisible();
   };
   const dimensions = () => page.getByLabel('Group image preview').locator('img').evaluate((element: HTMLImageElement) => [element.naturalWidth, element.naturalHeight]);
-  await upload('Add image', 320, 240);
+  const toolbar = page.getByTestId('group-image-toolbar');
+  await expect(toolbar.getByRole('button', { name: 'Load image' })).toBeVisible();
+  await upload(320, 240);
   await expect.poll(dimensions).toEqual([320, 240]);
-  await upload('Change image', 1200, 1600);
+  await upload(1200, 1600);
   await expect.poll(dimensions).toEqual([768, 1024]);
-  await upload('Change image', 1600, 1200);
+  await upload(1600, 1200);
   await expect.poll(dimensions).toEqual([1024, 768]);
+  const controls = toolbar.locator('[role="button"], [role="radio"]');
+  await expect(controls.first()).toHaveAttribute('aria-label', 'Load image');
+  await expect(controls.last()).toHaveAttribute('aria-label', 'Reset image size');
+  const rowsCentered = await toolbar.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const controls = Array.from(element.querySelectorAll('[role="button"], [role="radio"]'));
+    const rows = new Map<number, DOMRect[]>();
+    for (const control of controls) {
+      const rect = control.getBoundingClientRect();
+      const row = rows.get(rect.top) ?? [];
+      row.push(rect);
+      rows.set(rect.top, row);
+    }
+    return Array.from(rows.values()).every((row) =>
+      Math.abs((row[0].left + row[row.length - 1].right) / 2 - (box.left + box.right) / 2) < 2);
+  });
+  expect(rowsCentered).toBe(true);
   await expect(page.getByText('Original resolution')).not.toBeVisible();
   await expect(page.getByRole('radio', { name: 'Centre' })).toBeChecked();
   await page.getByRole('radio', { name: 'Left' }).click();
@@ -100,10 +119,38 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await expect(preview).toHaveCSS('height', `${height}px`);
   await page.getByRole('button', { name: 'Colour overlay' }).click();
   await page.getByRole('radio', { name: 'Warm' }).click();
+  await expect(page.getByRole('button', { name: 'Colour overlay' })).toHaveAttribute('aria-expanded', 'false');
   await expect(preview.getByTestId('group-image-tint')).toHaveCSS('background-color', 'rgba(255, 164, 64, 0.25)');
-  await page.getByRole('button', { name: 'Dark gradient' }).click();
+  await page.getByRole('button', { name: 'Image gradient' }).click();
+  await page.getByRole('radio', { name: 'Dark bottom' }).click();
+  await expect(page.getByRole('button', { name: 'Image gradient' })).toHaveAttribute('aria-expanded', 'false');
   await expect(preview.getByTestId('group-image-gradient')).toBeVisible();
   await page.getByRole('button', { name: 'Background colour' }).click();
+  await expect(page.getByTestId('colour-picker-area')).toBeVisible();
+  await page.getByRole('button', { name: 'Colour overlay' }).click();
+  await expect(page.getByTestId('colour-picker-area')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Background colour' })).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('radio', { name: 'Rose' }).click();
+  await expect(preview.getByTestId('group-image-tint')).toHaveCSS('background-color', 'rgba(255, 80, 135, 0.25)');
+  await page.getByRole('button', { name: 'Background colour' }).click();
+  const hue = page.getByTestId('colour-picker-hue');
+  await hue.scrollIntoViewIfNeeded();
+  const hueBox = await hue.boundingBox();
+  if (!hueBox) throw new Error('Hue selector is not visible');
+  await page.mouse.move(hueBox.x + 2, hueBox.y + hueBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(hueBox.x + hueBox.width / 2, hueBox.y + hueBox.height / 2, { steps: 5 });
+  await page.mouse.up();
+  const colourArea = page.getByTestId('colour-picker-area');
+  const areaBox = await colourArea.boundingBox();
+  if (!areaBox) throw new Error('Colour selector is not visible');
+  await colourArea.click({ position: { x: areaBox.width - 2, y: 2 } });
+  const selectedColor = await page.getByLabel('Background colour hex').inputValue();
+  expect(selectedColor).toMatch(/^#[0-9A-F]{6}$/);
+  expect(parseInt(selectedColor.slice(1, 3), 16)).toBeLessThan(10);
+  expect(parseInt(selectedColor.slice(3, 5), 16)).toBeGreaterThan(240);
+  expect(parseInt(selectedColor.slice(5, 7), 16)).toBeGreaterThan(240);
+  await expect(preview.getByTestId('group-image-background')).toBeVisible();
   await page.getByLabel('Background colour hex').fill('#123');
   await expect(page.getByRole('button', { name: 'Create group' })).toBeDisabled();
   await expect(page.getByRole('alert')).toContainText('#RRGGBB');
@@ -144,9 +191,13 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await expect(page.getByLabel('Group image preview').getByTestId('group-image-background')).toHaveCount(0);
   await page.getByRole('radio', { name: 'Background White' }).click();
   await expect(page.getByLabel('Group image preview').getByTestId('group-image-background')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(page.getByRole('button', { name: 'Dark gradient' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Image gradient' }).click();
+  await expect(page.getByRole('radio', { name: 'Dark bottom' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Dark top' }).click();
+  await expect(page.getByRole('button', { name: 'Image gradient' })).toHaveAttribute('aria-expanded', 'false');
   await page.getByRole('button', { name: 'Colour overlay' }).click();
-  await expect(page.getByRole('radio', { name: 'Warm' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Rose' })).toBeChecked();
+  await page.getByRole('button', { name: 'Close image options' }).click();
   await expect(page.getByLabel('Group image preview')).toHaveCSS('height', `${height}px`);
   await expect.poll(dimensions).toEqual([1024, 768]);
   const touchBox = await handle.boundingBox();
@@ -167,7 +218,9 @@ test('group images are optimized and display dimensions can be adjusted', async 
   await expect(page.getByRole('button', { name: 'Make group image larger' })).toBeDisabled();
   await page.getByRole('button', { name: 'Reset image size' }).click();
   await expect(page.getByLabel('Group image preview')).toHaveCSS('height', '150px');
-  await page.getByRole('button', { name: 'Dark gradient' }).click();
+  await page.getByRole('button', { name: 'Image gradient' }).click();
+  await expect(page.getByRole('radio', { name: 'Dark top' })).toBeChecked();
+  await page.getByRole('radio', { name: 'None', exact: true }).click();
   await expect(page.getByLabel('Group image preview').getByTestId('group-image-gradient')).toHaveCount(0);
 });
 
