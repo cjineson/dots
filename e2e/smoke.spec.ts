@@ -40,6 +40,196 @@ test('appearance toolbar keeps options mutually exclusive', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Light theme' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('wide background images can be enlarged beyond 200% to fill the screen', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await page.getByRole('button', { name: 'App background image options' }).click();
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 300;
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose app background image' }).click();
+  await (await chooser).setFiles({ name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+  const larger = page.getByRole('button', { name: 'Make app background image larger' });
+  for (let i = 0; i < 11; i++) await larger.click();
+  await expect(page.getByText('Image size: 210%')).toBeVisible();
+  await page.getByRole('button', { name: 'Move app background image right' }).click();
+  const fill = page.getByRole('button', { name: 'Fill screen with app background image' });
+  await expect(fill).toBeEnabled();
+  await fill.click();
+  const preview = page.getByTestId('app-background-preview');
+  const previewImage = page.getByTestId('app-background-preview-image');
+  await expect.poll(async () => previewImage.evaluate((element) => {
+    const matrix = new DOMMatrix(getComputedStyle(element).transform);
+    return [matrix.e, matrix.f];
+  })).toEqual([0, 0]);
+  await expect.poll(async () => {
+    const box = (await preview.boundingBox())!;
+    const scale = await previewImage.evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).a);
+    const fittedHeight = Math.min(box.height, box.width / 4);
+    return fittedHeight * scale / box.height;
+  }).toBeGreaterThanOrEqual(1);
+  const size = await page.getByText(/^Image size: \d+%$/).textContent();
+  await page.getByRole('link', { name: 'Dashboard, back' }).click();
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await page.getByRole('button', { name: 'App background image options' }).click();
+  await expect(page.getByText(size!, { exact: true })).toBeVisible();
+});
+
+test('background image filters update the preview and persist across screens', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await page.getByRole('button', { name: 'App background image options' }).click();
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 100;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#ff0000';
+    context.fillRect(0, 0, 100, 100);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose app background image' }).click();
+  await (await chooser).setFiles({ name: 'red.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+  const preview = page.getByTestId('app-background-preview');
+  const redPixel = async () => {
+    const screenshot = await preview.screenshot();
+    return page.evaluate(async (data) => {
+      const picture = new Image();
+      picture.src = `data:image/png;base64,${data}`;
+      await picture.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = picture.width;
+      canvas.height = picture.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(picture, 0, 0);
+      return context.getImageData(Math.floor(picture.width / 4), Math.floor(picture.height / 2), 1, 1).data[0];
+    }, screenshot.toString('base64'));
+  };
+  await expect(page.getByTestId('app-background-preview-image').locator('img')).toBeAttached();
+  const originalRed = await redPixel();
+  await page.getByRole('button', { name: 'App background image filter options' }).click();
+  await expect(page.getByRole('button', { name: 'Make app background image larger' })).toHaveCount(0);
+  for (let i = 0; i < 10; i++) await page.getByRole('button', { name: 'More background image darkness' }).click();
+  await expect(page.getByTestId('app-background-preview-darkness')).toHaveCSS('opacity', '1');
+  expect(await redPixel()).toBeLessThan(originalRed - 20);
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More background image softness' }).click();
+  await expect(page.getByTestId('app-background-image').filter({ visible: true }).locator('div').first()).toHaveCSS('filter', 'blur(3px)');
+  await expect(page.getByTestId('app-background-preview-image').locator('div').first()).toHaveCSS('filter', /blur\(/);
+  await page.getByRole('link', { name: 'Dashboard, back' }).click();
+  await expect(page.getByTestId('app-background-darkness').filter({ visible: true })).toHaveCSS('opacity', '1');
+  await expect(page.getByTestId('app-background-image').filter({ visible: true }).locator('div').first()).toHaveCSS('filter', 'blur(3px)');
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await page.getByRole('button', { name: 'App background image options' }).click();
+  await page.getByRole('button', { name: 'App background image filter options' }).click();
+  await page.getByRole('button', { name: 'Less background image softness' }).click();
+  await page.getByRole('button', { name: 'Less background image darkness' }).click();
+  await expect(page.getByTestId('app-background-image').filter({ visible: true }).locator('div').first()).toHaveCSS('filter', 'blur(2px)');
+  await expect(page.getByTestId('app-background-preview-darkness')).toHaveCSS('opacity', '0.9');
+  await page.getByRole('button', { name: 'App background image position options' }).click();
+  await expect(page.getByRole('button', { name: 'More background image softness' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'App background image filter options' }).click();
+  await page.getByRole('button', { name: 'Reset background image filters' }).click();
+  await expect(page.getByTestId('app-background-preview-darkness')).toHaveCount(0);
+  await expect(page.getByTestId('app-background-image').filter({ visible: true }).locator('div').first()).toHaveCSS('filter', 'none');
+});
+
+test('dashboard and performance cards reveal the softened app background', async ({ page }) => {
+  await page.goto('/');
+  const groupImage = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 10;
+    return canvas.toDataURL('image/png');
+  });
+  const song = (id: string, title: string) => ({
+    id, title, notes_raw_text: 'C G', font_size: 18, cue_document: null, tags: null,
+    group_id: null, sort_order: null, is_note: 0,
+  });
+  const snapshot = {
+    format: 'dots-library-snapshot', version: 1, exportedAt: '2026-01-01T00:00:00.000Z',
+    groups: [
+      { id: 'group', name: 'Band', order_index: 0, description: 'Band details' },
+      { id: 'custom', name: 'Custom', order_index: 1, image: groupImage, image_background: '#123456' },
+    ],
+    setlists: [{
+      id: 'setlist', name: 'Setlist', order_index: 0, group_id: 'group', location: null, latitude: null,
+      longitude: null, notes: '[ ] Remember', date: null, time: null,
+      items: [{ kind: 'song', id: 'song', sort_order: 0 }, { kind: 'break', id: 'break', sort_order: 1, duration_minutes: 10 }],
+    }],
+    songs: [song('song', 'Song'), song('solo', 'Solo')],
+  };
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  const archive = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await (await archive).setFiles({ name: 'library.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapshot)) });
+  await page.getByRole('button', { name: 'Replace current library' }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm and apply' }).click();
+  await page.getByRole('link', { name: 'Dashboard, back' }).click();
+  const cards = [page.getByTestId('dashboard-setlist-card'), page.getByTestId('dashboard-songs-card'),
+    page.getByTestId('group-details-card').first()];
+  const customGroup = page.getByTestId('group-details-card').last();
+  for (const card of cards) await expect(card).not.toHaveCSS('background-color', /rgba/);
+  await expect(customGroup).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+  await page.getByRole('button', { name: 'Play Solo' }).click();
+  await expect(page.getByTestId('performance-card')).toHaveCSS('background-color', 'rgb(30, 30, 30)');
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 10;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#ff0000';
+    context.fillRect(0, 0, 10, 10);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await page.getByRole('button', { name: 'App background image options' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose app background image' }).click();
+  await (await chooser).setFiles({ name: 'background.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+  await expect(page.getByTestId('app-background-image').filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toHaveCSS('background-color', /rgba\(.+, 0\.5/);
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(page.getByTestId('export-group-card').first()).toHaveCSS('background-color', /rgba\(.+, 0\.5/);
+  await page.getByRole('link', { name: /back$/ }).filter({ visible: true }).click();
+  await page.getByRole('link', { name: /back$/ }).filter({ visible: true }).click();
+  await expect(page.getByTestId('performance-card')).toHaveCSS('background-color', /rgba\(30, 30, 30, 0\.5/);
+  await expect(page.getByTestId('app-background-image').filter({ visible: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Go to Dashboard' }).click();
+  for (const card of cards) await expect(card).toHaveCSS('background-color', /rgba\(.+, 0\.5/);
+  await expect(customGroup).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+  await page.getByRole('button', { name: 'Edit Band group' }).click();
+  await expect(page.getByTestId('group-image-preview-container')).toHaveCSS('background-color', /rgba\(.+, 0\.5/);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit Solo', exact: true }).click();
+  await expect(page.getByTestId('song-editor-block-card').first()).toHaveCSS('background-color', /rgba\(.+, 0\.5/);
+  await expect(page.getByTestId('song-editor-preview-card')).toHaveCSS('background-color', /rgba\(.+, 0\.5/);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Play Setlist' }).click();
+  for (const id of ['flow-notes-card', 'flow-song-card', 'flow-break-card']) {
+    await expect(page.getByTestId(id)).toHaveCSS('background-color', /rgba\(.+, 0\.5/);
+  }
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await page.getByRole('button', { name: 'App background image options' }).click();
+  await expect(page.getByRole('button', { name: 'Remove app background image' })).toBeVisible();
+  await page.getByRole('link', { name: /back$/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Go to Dashboard' }).click();
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  const secondArchive = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await (await secondArchive).setFiles({ name: 'library.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapshot)) });
+  await page.getByRole('button', { name: 'Replace current library' }).click();
+  await expect(page.getByTestId('snapshot-confirmation-card')).toHaveCSS('background-color', /rgba\(.+, 0\.5/);
+  await page.getByRole('button', { name: 'Back to preview' }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'App background image options' }).click();
+  await page.getByRole('button', { name: 'Remove app background image' }).click();
+  await page.getByRole('link', { name: 'Dashboard, back' }).click();
+  for (const card of cards) await expect(card).not.toHaveCSS('background-color', /rgba/);
+});
+
 test('app background settings apply across screens and can be cleared', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Settings' }).click();

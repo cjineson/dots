@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import type { GestureResponderEvent } from 'react-native';
 
-import { useTheme } from '../themeContext';
+import { backgroundSurfaceColor, useAppBackground, useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
 import { MIN_BAR_SIZE } from '../lib/settings';
 import type { BarSize } from '../lib/settings';
@@ -78,8 +78,9 @@ export default function FontSizeZoomControl({
   alwaysShowLabel = false,
 }: FontSizeZoomControlProps) {
   const theme = useTheme();
+  const background = useAppBackground();
   const metrics = useMemo(() => barMetrics(size), [size]);
-  const styles = useMemo(() => createStyles(theme, metrics), [theme, metrics]);
+  const styles = useMemo(() => createStyles(theme, metrics, background), [theme, metrics, background]);
   const [trackWidth, setTrackWidth] = useState(0);
   const hitAreaRef = useRef<React.ComponentRef<typeof View>>(null);
   const hitAreaLeft = useRef<number | null>(null);
@@ -191,7 +192,7 @@ export default function FontSizeZoomControl({
   );
 }
 
-const createStyles = (theme: AppTheme, m: SizeMetrics) => StyleSheet.create({
+const createStyles = (theme: AppTheme, m: SizeMetrics, background: ReturnType<typeof useAppBackground>) => StyleSheet.create({
   controlGroup: {
     marginBottom: m.compact ? 2 : 8,
   },
@@ -210,7 +211,7 @@ const createStyles = (theme: AppTheme, m: SizeMetrics) => StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border_contrast,
     borderRadius: 12,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
   },
   stepButton: {
     width: m.button,

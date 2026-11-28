@@ -21,7 +21,7 @@ import BackgroundColourControls from '../components/BackgroundColourControls';
 import { DEFAULT_GROUP_IMAGE_HEIGHT, MAX_GROUP_IMAGE_DISPLAY_SIZE, isGroupImageBackground } from '../lib/groupDetails';
 import { prepareEmbeddedImage } from '../lib/embeddedImage';
 import { useUnsavedChangesPrompt } from '../lib/useUnsavedChangesPrompt';
-import { useTheme } from '../themeContext';
+import { backgroundSurfaceColor, useAppBackground, useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
 import type { GroupDetails, GroupImageAlignment, GroupImageGradient, GroupImageTint, SetlistGroup } from '../types';
 
@@ -37,7 +37,8 @@ export default function GroupEditorScreen({
   onSave,
 }: GroupEditorScreenProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const background = useAppBackground();
+  const styles = useMemo(() => createStyles(theme, background), [theme, background]);
   const [name, setName] = useState(group?.name ?? '');
   const [description, setDescription] = useState(group?.description ?? '');
   const [image, setImage] = useState<string | null>(group?.image ?? null);
@@ -310,7 +311,7 @@ export default function GroupEditorScreen({
   );
 }
 
-const createStyles = (theme: AppTheme) => StyleSheet.create({
+const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackground>) => StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.background,
@@ -350,7 +351,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     marginRight: 24,
     padding: 12,
     borderRadius: 10,
-    backgroundColor: theme.colors.surface_card,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface_card, background),
   },
   resizeHandle: {
     position: 'absolute',
@@ -371,7 +372,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     marginTop: 8,
     padding: 4,
     borderRadius: 10,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
   },
   toolbarButton: {
     width: 62,
@@ -396,7 +397,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: theme.colors.accent_highlight,
-    backgroundColor: theme.colors.surface_card,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface_card, background),
   },
   optionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   optionTitle: { color: theme.colors.text_primary, fontSize: 15, fontWeight: '700' },

@@ -25,7 +25,7 @@ import EmptyDashboard from '../components/EmptyDashboard';
 import GroupImage from '../components/GroupImage';
 import SongSearchPanel from '../components/SongSearchPanel';
 import SongTags from '../components/SongTags';
-import { useTheme } from '../themeContext';
+import { backgroundSurfaceColor, useAppBackground, useTheme } from '../themeContext';
 import { TAG_COLORS } from '../lib/cueDocument';
 import { DEFAULT_GROUP_IMAGE_HEIGHT, groupImageBackgroundTextColor } from '../lib/groupDetails';
 import AppBackground from '../components/AppBackground';
@@ -147,8 +147,9 @@ export default function DashboardScreen({
   onSnoozeBackupReminder,
 }: DashboardScreenProps) {
   const theme = useTheme();
+  const background = useAppBackground();
   const { width: screenWidth } = useWindowDimensions();
-  const styles = useMemo(() => createStyles(theme, screenWidth), [theme, screenWidth]);
+  const styles = useMemo(() => createStyles(theme, screenWidth, background), [theme, screenWidth, background]);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [highlightKey, setHighlightKey] = React.useState<string | null>(null);
   // The nestable container forwards its ref to a gesture-handler ScrollView, which wraps the native one.
@@ -641,6 +642,7 @@ export default function DashboardScreen({
     const expanded = Boolean(expansionState.expandedSetlists[setlist.id]);
             return (
             <View
+              testID="dashboard-setlist-card"
               style={[
                 styles.card,
                 indented && styles.indentedCard,
@@ -1036,7 +1038,7 @@ export default function DashboardScreen({
             }
             if (entry.type === 'songs') {
               return entry.songs.length > 0 ? (
-                <View key={entry.key} style={[styles.standaloneSongs, styles.indentedCard]}>
+                <View key={entry.key} testID="dashboard-songs-card" style={[styles.standaloneSongs, styles.indentedCard]}>
                   {renderSongList(entry.songs)}
                 </View>
               ) : null;
@@ -1086,7 +1088,7 @@ export default function DashboardScreen({
                 </Pressable>
               </View>
               {!songsCollapsed && (
-                <View style={[styles.standaloneSongs, styles.indentedCard]}>
+                <View testID="dashboard-songs-card" style={[styles.standaloneSongs, styles.indentedCard]}>
                   {renderSongList(topLevelSongs)}
                 </View>
               )}
@@ -1392,7 +1394,7 @@ const scaleByWidth = (screenWidth: number, narrow: number, roomy: number) => {
   return Math.round(narrow + (roomy - narrow) * t);
 };
 
-const createStyles = (theme: AppTheme, screenWidth: number) => StyleSheet.create({
+const createStyles = (theme: AppTheme, screenWidth: number, background: ReturnType<typeof useAppBackground>) => StyleSheet.create({
   backupBanner: {
     gap: 10,
     marginHorizontal: 16,
@@ -1401,7 +1403,7 @@ const createStyles = (theme: AppTheme, screenWidth: number) => StyleSheet.create
     borderRadius: 10,
     borderWidth: 1,
     borderColor: theme.colors.accent_highlight,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
   },
   backupBannerMain: {
     flexDirection: 'row',
@@ -1459,7 +1461,7 @@ const createStyles = (theme: AppTheme, screenWidth: number) => StyleSheet.create
     flex: 1,
   },
   card: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
     borderWidth: 1,
     borderColor: theme.colors.border_contrast,
     borderRadius: 16,
@@ -1471,7 +1473,7 @@ const createStyles = (theme: AppTheme, screenWidth: number) => StyleSheet.create
     borderRadius: 16,
     borderWidth: 1,
     borderColor: theme.colors.border_contrast,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
   },
   songsSection: {
     marginLeft: 10,
@@ -1536,7 +1538,7 @@ const createStyles = (theme: AppTheme, screenWidth: number) => StyleSheet.create
     padding: GROUP_DETAILS_PADDING,
     gap: 10,
     borderRadius: 10,
-    backgroundColor: theme.colors.surface_card,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface_card, background),
   },
   groupImageContainer: {
     width: '100%',

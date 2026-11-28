@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useTheme } from '../themeContext';
+import { backgroundSurfaceColor, useAppBackground, useTheme } from '../themeContext';
 
 const LOGO_MAX_WIDTH = 260;
 const LOGO_ASPECT = 845 / 259;
@@ -85,7 +85,8 @@ export default function EmptyDashboard({
   onImport,
 }: Props) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme.colors), [theme]);
+  const background = useAppBackground();
+  const styles = useMemo(() => createStyles(theme.colors, background), [theme, background]);
   const { width: windowWidth } = useWindowDimensions();
   // Explicit pixel size: a percentage width with aspectRatio rendered the image oversized on iOS.
   const logoWidth = Math.round(Math.min(LOGO_MAX_WIDTH, windowWidth * 0.7));
@@ -211,7 +212,7 @@ export default function EmptyDashboard({
   );
 }
 
-const createStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
+const createStyles = (colors: ReturnType<typeof useTheme>['colors'], background: ReturnType<typeof useAppBackground>) => StyleSheet.create({
   container: {
     alignItems: 'center',
     gap: 16,
@@ -252,7 +253,7 @@ const createStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleShe
     gap: 10,
     borderWidth: 2,
     borderRadius: 14,
-    backgroundColor: colors.surface_card,
+    backgroundColor: backgroundSurfaceColor(colors.surface_card, background),
   },
   primaryOptionText: {
     color: colors.text_primary,
@@ -272,7 +273,7 @@ const createStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleShe
     gap: 6,
     borderWidth: 1,
     borderRadius: 12,
-    backgroundColor: colors.surface_card,
+    backgroundColor: backgroundSurfaceColor(colors.surface_card, background),
   },
   createOptionText: {
     color: colors.text_primary,
@@ -290,7 +291,7 @@ const createStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleShe
     borderWidth: 1,
     borderRadius: 12,
     borderColor: colors.accent_highlight,
-    backgroundColor: colors.surface_card,
+    backgroundColor: backgroundSurfaceColor(colors.surface_card, background),
   },
   importBody: {
     flex: 1,

@@ -11,7 +11,7 @@ import type { LibrarySnapshot, SnapshotChoices, SnapshotConflict, SnapshotMatch 
 import { parseStoredSongTags } from '../lib/songTags';
 import { displaySongTitle } from '../lib/songTitle';
 import { makeId } from '../lib/uuid';
-import { useTheme } from '../themeContext';
+import { backgroundSurfaceColor, useAppBackground, useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
 
 type Props = {
@@ -49,7 +49,8 @@ function describe(record: SnapshotConflict['local'], library: LibrarySnapshot): 
 
 export default function SnapshotImportScreen({ local, incoming, onCancel, onBackup, onApply }: Props) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const background = useAppBackground();
+  const styles = useMemo(() => createStyles(theme, background), [theme, background]);
   const suggestions = useMemo(() => suggestSnapshotMatches(local, incoming), [local, incoming]);
   const [matchChoices, setMatchChoices] = useState<Record<string, 'match' | 'separate'>>({});
   const [choices, setChoices] = useState<SnapshotChoices>({});
@@ -162,7 +163,7 @@ export default function SnapshotImportScreen({ local, incoming, onCancel, onBack
         <Text style={styles.hint}>Exported {new Date(incoming.exportedAt).toLocaleString()} · {incoming.groups.length} groups, {incoming.setlists.length} setlists, {incoming.songs.length} songs or notes</Text>
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         {pending ? (
-          <View style={styles.card}>
+          <View testID="snapshot-confirmation-card" style={styles.card}>
             <Text style={styles.heading}>{pending.title}</Text>
             <Text style={styles.text}>{pending.message}</Text>
             {button(pending.second ? 'Continue' : 'Confirm and apply', () => {
@@ -254,7 +255,7 @@ export default function SnapshotImportScreen({ local, incoming, onCancel, onBack
   );
 }
 
-const createStyles = (theme: AppTheme) => StyleSheet.create({
+const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackground>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
   content: { padding: 20, gap: 12 },
   title: { color: theme.colors.text_primary, fontSize: 24, fontWeight: '700' },
@@ -263,8 +264,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   hint: { color: theme.colors.text_secondary, fontSize: 13, lineHeight: 19 },
   error: { color: theme.colors.action_danger, fontSize: 14 },
   section: { color: theme.colors.text_secondary, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
-  card: { padding: 14, gap: 8, borderRadius: 10, backgroundColor: theme.colors.surface_card },
-  comparison: { gap: 6, padding: 10, borderRadius: 10, backgroundColor: theme.colors.surface },
+  card: { padding: 14, gap: 8, borderRadius: 10, backgroundColor: backgroundSurfaceColor(theme.colors.surface_card, background) },
+  comparison: { gap: 6, padding: 10, borderRadius: 10, backgroundColor: backgroundSurfaceColor(theme.colors.surface, background) },
   detailText: { color: theme.colors.text_primary, fontSize: 14, lineHeight: 20 },
   detailsButton: { flexDirection: 'row', alignItems: 'center', minHeight: 40 },
   detailsLink: { color: theme.colors.action_primary, fontSize: 14, fontWeight: '600' },

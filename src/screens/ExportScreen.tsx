@@ -16,7 +16,7 @@ import {
   toggleSongSelection,
 } from '../lib/archiveSelection';
 import type { ExportSelection } from '../lib/archiveSelection';
-import { useTheme } from '../themeContext';
+import { backgroundSurfaceColor, useAppBackground, useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
 import type { SetlistGroup, SetlistWithSongs, Song } from '../types';
 
@@ -29,7 +29,8 @@ type Props = {
 
 export default function ExportScreen({ setlists, standaloneSongs, groups, onExport }: Props) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const background = useAppBackground();
+  const styles = useMemo(() => createStyles(theme, background), [theme, background]);
   const [selection, setSelection] = useState<ExportSelection>(EMPTY_SELECTION);
   const [suggestedName] = useState(() => defaultExportFileName());
   const [fileName, setFileName] = useState(suggestedName);
@@ -190,7 +191,7 @@ export default function ExportScreen({ setlists, standaloneSongs, groups, onExpo
               accessibilityLabel={`Export group ${group.name}`}
               accessibilityState={{ checked: selection.groupIds.has(group.id) }}
               onPress={() => setSelection(toggleGroupSelection(selection, group, setlists))}
-              style={[styles.row, styles.groupRow]}
+              testID="export-group-card" style={[styles.row, styles.groupRow]}
             >
               {renderCheck(selection.groupIds.has(group.id))}
               <Text style={[styles.rowText, styles.groupText]}>{group.name}</Text>
@@ -235,7 +236,7 @@ export default function ExportScreen({ setlists, standaloneSongs, groups, onExpo
   );
 }
 
-const createStyles = (theme: AppTheme) => StyleSheet.create({
+const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackground>) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
   content: { padding: 16, gap: 6 },
   hint: { color: theme.colors.text_secondary, fontSize: 13, marginBottom: 8 },
@@ -253,10 +254,10 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 10,
     borderRadius: 10,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
   },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
-  groupRow: { marginTop: 8, backgroundColor: theme.colors.surface_card },
+  groupRow: { marginTop: 8, backgroundColor: backgroundSurfaceColor(theme.colors.surface_card, background) },
   setlistRow: { marginTop: 4, marginLeft: 12 },
   songRow: { marginTop: 4, marginLeft: 32 },
   rowText: { flex: 1, color: theme.colors.text_primary, fontSize: 16 },

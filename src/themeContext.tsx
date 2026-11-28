@@ -8,7 +8,7 @@ import type { AppSettings } from './lib/settings';
 export type ThemePreference = 'system' | 'dark' | 'light';
 
 const ThemeContext = createContext<AppTheme>(darkTheme);
-type BackgroundSettings = Pick<AppSettings, 'backgroundColor' | 'backgroundGradient' | 'backgroundImage' | 'backgroundImageScale' | 'backgroundImageX' | 'backgroundImageY'>;
+type BackgroundSettings = Pick<AppSettings, 'backgroundColor' | 'backgroundGradient' | 'backgroundImage' | 'backgroundImageBlur' | 'backgroundImageDarkness' | 'backgroundImageScale' | 'backgroundImageX' | 'backgroundImageY'>;
 const BackgroundContext = createContext<BackgroundSettings>(DEFAULT_SETTINGS);
 
 export function resolveTheme(
@@ -38,6 +38,12 @@ export function ThemeProvider({
 
 export function useAppBackground() {
   return useContext(BackgroundContext);
+}
+
+export function backgroundSurfaceColor(color: string, background: BackgroundSettings) {
+  return background.backgroundColor || background.backgroundImage || background.backgroundGradient !== 'none'
+    ? `${color}80`
+    : color;
 }
 
 export function useTheme() {

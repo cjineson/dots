@@ -8,7 +8,9 @@ All settings are saved on-device in the SQLite `app_settings` key/value table. R
 | App background colour | `background_color` | palette | Optional custom `#RRGGBB` colour |
 | App background gradient | `background_gradient` | none | Optional dark, light, warm or cool gradient |
 | App background image | `background_image` | none | Local image, limited to 3072 px on its longest side and 20 MiB encoded |
-| App background image size | `background_image_scale` | 100% | Display scale from 25% to 200%; does not change the stored image |
+| App background image softness | `background_image_blur` | 0 | Image blur from 0 to 15 |
+| App background image darkness | `background_image_darkness` | 0% | Black image overlay from 0% to 100% |
+| App background image size | `background_image_scale` | 100% | Display scale starts at 25%; does not change the stored image |
 | App background image position | `background_image_x`, `background_image_y` | centred | Offset as a percentage of the screen width and height |
 | High contrast | `high_contrast` | off | Pure black/white surfaces, strong borders, brighter accent |
 | Keep screen awake | `keep_awake` | on | Performance and Flow only |
@@ -32,10 +34,13 @@ The background colour, image and gradient can be combined behind app screens. Th
 softened with the selected palette for readability. The **Appearance** toolbar groups
 theme, palette, contrast, background colour, gradient and image controls; only one
 options panel opens at a time. Drag the image preview or use its arrows to position the
-background; use +/− to resize it and Reset to centre it at 100%. Remove the image
+background; use +/− to resize it, Fill to centre it and fill the screen, and Reset
+to centre it at 100%. Open Filters for the softness and darkness sliders; the preview
+updates as you adjust them. Filling may crop the image. Remove the image
 to change the background colour. Colour changes preview and save as you choose them.
-Cards and native navigation headers
-keep their palette colours. Background settings are device-local and reset with settings.
+Cards across the app show the softened background when one is set; group-specific
+image background colours, input fields, dialogs and native navigation headers retain
+their own surfaces. Background settings are device-local and reset with settings.
 When centred at 100% the whole background image fits on screen; moving or enlarging it
 can crop its edges.
 

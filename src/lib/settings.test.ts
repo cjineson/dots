@@ -73,6 +73,8 @@ test('app background settings round-trip and reject invalid stored values', () =
     background_color: '#AABBCC',
     background_gradient: 'warm',
     background_image: image,
+    background_image_blur: '6',
+    background_image_darkness: '40',
     background_image_scale: '135',
     background_image_x: '-12.5',
     background_image_y: '30',
@@ -80,6 +82,14 @@ test('app background settings round-trip and reject invalid stored values', () =
   assert.equal(parsed.backgroundColor, '#AABBCC');
   assert.equal(parsed.backgroundGradient, 'warm');
   assert.equal(parsed.backgroundImage, image);
+  assert.equal(parsed.backgroundImageBlur, 6);
+  assert.equal(parsed.backgroundImageDarkness, 40);
+  assert.equal(serializeSetting('backgroundImageBlur', parsed.backgroundImageBlur), '6');
+  assert.equal(serializeSetting('backgroundImageDarkness', parsed.backgroundImageDarkness), '40');
+  assert.equal(parseSettings({ background_image_blur: '99', background_image_darkness: '-10' }).backgroundImageBlur, 15);
+  assert.equal(parseSettings({ background_image_blur: '99', background_image_darkness: '-10' }).backgroundImageDarkness, 0);
+  assert.equal(parseSettings({ background_image_blur: 'invalid', background_image_darkness: '999' }).backgroundImageBlur, 0);
+  assert.equal(parseSettings({ background_image_blur: 'invalid', background_image_darkness: '999' }).backgroundImageDarkness, 100);
   assert.equal(parsed.backgroundImageScale, 135);
   assert.equal(parsed.backgroundImageX, -12.5);
   assert.equal(parsed.backgroundImageY, 30);
@@ -88,7 +98,7 @@ test('app background settings round-trip and reject invalid stored values', () =
   assert.equal(parseSettings({ background_image_x: '-300', background_image_y: '101' }).backgroundImageY, 100);
   assert.equal(parseSettings({ background_image_x: 'invalid' }).backgroundImageX, 0);
   assert.equal(serializeSetting('backgroundImageScale', parsed.backgroundImageScale), '135');
-  assert.equal(parseSettings({ background_image_scale: '500' }).backgroundImageScale, 200);
+  assert.equal(parseSettings({ background_image_scale: '500' }).backgroundImageScale, 500);
   assert.equal(parseSettings({ background_image_scale: '-1' }).backgroundImageScale, 25);
   assert.equal(parseSettings({ background_image_scale: 'invalid' }).backgroundImageScale, 100);
   assert.equal(serializeSetting('backgroundImage', image), image);

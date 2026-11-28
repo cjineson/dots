@@ -32,6 +32,8 @@ export type AppSettings = {
   backgroundColor: string | null;
   backgroundGradient: AppBackgroundGradient;
   backgroundImage: string | null;
+  backgroundImageBlur: number;
+  backgroundImageDarkness: number;
   backgroundImageScale: number;
   backgroundImageX: number;
   backgroundImageY: number;
@@ -60,6 +62,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   backgroundColor: null,
   backgroundGradient: 'none',
   backgroundImage: null,
+  backgroundImageBlur: 0,
+  backgroundImageDarkness: 0,
   backgroundImageScale: 100,
   backgroundImageX: 0,
   backgroundImageY: 0,
@@ -93,6 +97,8 @@ const SETTING_KEYS = {
   backgroundColor: 'background_color',
   backgroundGradient: 'background_gradient',
   backgroundImage: 'background_image',
+  backgroundImageBlur: 'background_image_blur',
+  backgroundImageDarkness: 'background_image_darkness',
   backgroundImageScale: 'background_image_scale',
   backgroundImageX: 'background_image_x',
   backgroundImageY: 'background_image_y',
@@ -148,7 +154,9 @@ export function parseSettings(raw: Record<string, string>): AppSettings {
     backgroundColor: isGroupImageBackground(raw[SETTING_KEYS.backgroundColor]) ? raw[SETTING_KEYS.backgroundColor] ?? null : null,
     backgroundGradient: (['dark', 'light', 'warm', 'cool'] as const).find((value) => value === raw[SETTING_KEYS.backgroundGradient]) ?? 'none',
     backgroundImage: isGroupImage(raw[SETTING_KEYS.backgroundImage]) ? raw[SETTING_KEYS.backgroundImage] : null,
-    backgroundImageScale: parseNumber(raw[SETTING_KEYS.backgroundImageScale], 100, (value) => Math.round(Math.max(25, Math.min(200, value)))),
+    backgroundImageBlur: parseNumber(raw[SETTING_KEYS.backgroundImageBlur], 0, (value) => Math.round(Math.max(0, Math.min(15, value)))),
+    backgroundImageDarkness: parseNumber(raw[SETTING_KEYS.backgroundImageDarkness], 0, (value) => Math.round(Math.max(0, Math.min(100, value)))),
+    backgroundImageScale: parseNumber(raw[SETTING_KEYS.backgroundImageScale], 100, (value) => Math.round(Math.max(25, Math.min(Number.MAX_SAFE_INTEGER, value)))),
     backgroundImageX: parseNumber(raw[SETTING_KEYS.backgroundImageX], 0, clampBackgroundImagePosition),
     backgroundImageY: parseNumber(raw[SETTING_KEYS.backgroundImageY], 0, clampBackgroundImagePosition),
     autoScrollSpeed: parseNumber(

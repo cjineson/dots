@@ -33,7 +33,7 @@ import {
   TAG_SIZE_STEP,
 } from '../lib/fontSize';
 import SongTags from '../components/SongTags';
-import { useTheme } from '../themeContext';
+import { backgroundSurfaceColor, useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
 import { useScreenAwake } from '../lib/keepAwake';
 import { displaySongTitle } from '../lib/songTitle';
@@ -84,7 +84,7 @@ export default function FlowScreen({
   onTagSizeChange,
 }: FlowScreenProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme, settings), [theme, settings]);
   useScreenAwake(settings.keepAwake);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollY = useRef(0);
@@ -601,7 +601,7 @@ export default function FlowScreen({
         }}
       >
         {noteLines.length > 0 && (
-          <View style={styles.notesCard}>
+          <View testID="flow-notes-card" style={styles.notesCard}>
             <Text style={styles.notesTitle}>Notes</Text>
             {noteLines.map((line, lineIndex) =>
               line.kind === 'check' ? (
@@ -634,7 +634,7 @@ export default function FlowScreen({
         {items.map((item) => {
           if (item.kind === 'break') {
             return (
-              <View key={`break-${item.id}`} style={styles.break}>
+              <View key={`break-${item.id}`} testID="flow-break-card" style={styles.break}>
                 <View style={styles.breakRule} />
                 <Text style={styles.breakTitle}>BREAK</Text>
                 {item.duration_minutes !== undefined && (
@@ -657,6 +657,7 @@ export default function FlowScreen({
           return (
             <View
               key={song.id}
+              testID="flow-song-card"
               style={[styles.song, song.is_note && styles.noteCard]}
               onLayout={(event) => {
                 songYs.current[song.id] = event.nativeEvent.layout.y;
@@ -730,7 +731,7 @@ export default function FlowScreen({
   );
 }
 
-const createStyles = (theme: AppTheme) => StyleSheet.create({
+const createStyles = (theme: AppTheme, background: AppSettings) => StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.background,
@@ -768,7 +769,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: theme.colors.border_contrast,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
   },
   notesTitle: {
     color: theme.colors.text_secondary,
@@ -855,7 +856,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     paddingBottom: 24,
   },
   song: {
-    backgroundColor: theme.colors.surface_card,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface_card, background),
     borderWidth: 1,
     borderColor: theme.colors.border_contrast,
     borderRadius: 16,
@@ -863,7 +864,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     marginBottom: 14,
   },
   noteCard: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
     borderRadius: 12,
   },
   break: {
@@ -876,7 +877,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border_contrast,
     borderRadius: 12,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
   },
   breakRule: {
     flex: 1,
