@@ -266,6 +266,7 @@ test('group details survive snapshot copies and merges with older snapshots', ()
   local.groups[0].image_tint = 'violet';
   local.groups[0].image_gradient = 'light';
   local.groups[0].image_background = '#123456';
+  local.groups[0].image_crop = { x: 0.1, y: 0.2, width: 0.7, height: 0.6 };
   const older = library();
   older.groups[0].name = 'Renamed band';
   const conflict = getSnapshotConflicts(local, older);
@@ -280,6 +281,7 @@ test('group details survive snapshot copies and merges with older snapshots', ()
   assert.equal(result.groups[0].image_tint, 'violet');
   assert.equal(result.groups[0].image_gradient, 'light');
   assert.equal(result.groups[0].image_background, '#123456');
+  assert.deepEqual(result.groups[0].image_crop, local.groups[0].image_crop);
   older.groups[0].image_background = null;
   assert.equal(mergeLibrarySnapshots(local, older, { 'group:group': 'incoming' }).snapshot.groups[0].image_background, null);
   older.groups[0].image_alignment = null;
@@ -291,7 +293,11 @@ test('group details survive snapshot copies and merges with older snapshots', ()
   assert.equal(copy.groups[1].image_width, 220);
   assert.equal(copy.groups[1].image_tint, 'violet');
   assert.equal(copy.groups[1].image_background, '#123456');
+  assert.deepEqual(copy.groups[1].image_crop, local.groups[0].image_crop);
   assert.deepEqual(parseLibrarySnapshot(JSON.stringify(local)), local);
+  assert.throws(() => parseLibrarySnapshot(JSON.stringify({
+    ...local, groups: [{ ...local.groups[0], image_crop: { x: 0, y: 0, width: 1.1, height: 1 } }],
+  })), /invalid or duplicate group/);
   assert.throws(() => parseLibrarySnapshot(JSON.stringify({
     ...local, groups: [{ ...local.groups[0], image_gradient: 'invalid' }],
   })), /invalid or duplicate group/);

@@ -25,7 +25,7 @@ Import matches existing setlists by name and group (and songs in `partial` setli
 
 Version 5 per-setlist fields (all optional): `location`, `latitude`, `longitude` (validated ranges), `notes`, `date`, `time`, group name. Version 6 adds a root `songs` array for standalone songs; setlist items remain ordered songs and breaks. Songs carry an optional artist, cue document, text size and tags. Earlier versions lack some of these fields. Older apps ignore the artist and may discard it when re-exporting. Add tests in `setlistArchive.test.ts` for any format change and keep v1 import working.
 
-Selective exports can include optional group descriptions, images, display dimensions, alignment, background colour and image effects. They are restored for new groups, but importing into an existing group does not overwrite its details. Older app versions may ignore these fields, discard them when re-exporting, or reject newer filter and gradient options.
+Selective exports can include optional group descriptions, images, crop selections, display dimensions, alignment, background colour and image effects. They are restored for new groups, but importing into an existing group does not overwrite its details. Older app versions may ignore these fields, discard them when re-exporting, or reject newer filter and gradient options.
 
 ## Full-library snapshots
 
@@ -76,7 +76,7 @@ apps reject version 2 rather than silently dropping settings. This version of
 Dots still imports version 1 snapshots. The existing selective v6 archive export and v1–v6 imports remain
 available. Neither snapshots nor manual merge replace independent backups.
 
-Snapshots also include group descriptions, images and image display dimensions, alignment, background colour and effects. When merging an older snapshot that lacks these fields, the current group's details are retained. Replacing with an older snapshot uses defaults for missing details. Older app versions may reject snapshots using newer filter and gradient options.
+Snapshots also include group descriptions, images, crop selections and image display dimensions, alignment, background colour and effects. When merging an older snapshot that lacks these fields, the current group's details are retained; a crop is not carried over to a different image. Replacing with an older snapshot uses defaults for missing details. Older app versions may ignore crop selections or reject snapshots using newer filter and gradient options.
 
 Snapshots also include song artists. Merging an older snapshot without an artist field keeps the local artist on matched songs; replacing with an older snapshot clears artists.
 

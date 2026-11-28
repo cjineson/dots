@@ -36,15 +36,14 @@ export default function GroupImage({ uri, width, height, alignment, tint, gradie
   
   const ratio = dimensions?.uri === uri ? dimensions.ratio : undefined;
   
-  const effectiveRatio = crop && ratio ? (crop.width / crop.height) : ratio;
+  const effectiveRatio = crop && ratio ? ratio * crop.width / crop.height : ratio;
   
   const visibleHeight = effectiveRatio ? Math.min(layout.height, layout.width / effectiveRatio) : 0;
   const overlayStyle = { position: 'absolute' as const, left: 0, right: 0, top: (layout.height - visibleHeight) / 2, height: visibleHeight };
   
   if (crop && ratio) {
-    const scaleFactor = layout.width / crop.width;
-    const imgWidth = layout.width / scaleFactor * ratio;
-    const imgHeight = layout.height / scaleFactor * (crop.height / crop.width);
+    const visibleWidth = Math.min(layout.width, layout.height * (effectiveRatio ?? ratio));
+    const scale = visibleWidth / crop.width;
     
     return (
       <View
@@ -57,16 +56,18 @@ export default function GroupImage({ uri, width, height, alignment, tint, gradie
           onLayout?.(event);
         }}
       >
-        <View style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-          <Image 
+        <View style={{ position: 'absolute', left: (layout.width - visibleWidth) / 2, top: (layout.height - visibleHeight) / 2,
+          width: visibleWidth, height: visibleHeight, overflow: 'hidden' }}>
+          <Image testID="group-image-crop-content"
             source={{ uri }}
             style={{
-              width: (crop.width / crop.height) * layout.height / scaleFactor,
-              height: layout.height / scaleFactor,
-              marginLeft: -crop.x / scaleFactor,
-              marginTop: -crop.y / scaleFactor,
+              position: 'absolute',
+              width: scale,
+              height: scale / ratio,
+              left: -crop.x * scale,
+              top: -crop.y * scale / ratio,
             }}
-            resizeMode="contain"
+            resizeMode="stretch"
             accessible={false}
           />
         </View>

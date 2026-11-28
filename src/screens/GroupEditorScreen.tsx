@@ -58,7 +58,8 @@ export default function GroupEditorScreen({
   const [imagePanel, setImagePanel] = useState<'overlay' | 'background' | 'gradient' | 'crop' | null>(null);
   const [picking, setPicking] = useState(false);
   const backgroundValid = imageBackground === '' || isGroupImageBackground(imageBackground);
-  const ratio = imageRatio?.uri === image ? imageRatio.ratio : null;
+  const originalRatio = imageRatio?.uri === image ? imageRatio.ratio : null;
+  const ratio = originalRatio && imageCrop ? originalRatio * imageCrop.width / imageCrop.height : originalRatio;
   const visibleWidth = imageLayout && ratio ? Math.min(imageLayout.width, imageLayout.height * ratio) : 0;
   const visibleHeight = imageLayout && ratio ? Math.min(imageLayout.height, imageLayout.width / ratio) : 0;
   const handleDimensions = useCallback((uri: string, width: number, height: number) => {
@@ -108,7 +109,9 @@ export default function GroupEditorScreen({
     try {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
       if (result.canceled) return;
-      setImage(await prepareEmbeddedImage(result.assets[0]));
+      const prepared = await prepareEmbeddedImage(result.assets[0]);
+      setImageCrop(null);
+      setImage(prepared);
     } catch (error) {
       Alert.alert('Could not add image', error instanceof Error ? error.message : 'An unexpected error occurred.');
     } finally {
@@ -243,6 +246,7 @@ export default function GroupEditorScreen({
                 ))}
                 <Pressable accessibilityRole="button" accessibilityLabel="Remove image" disabled={picking} onPress={() => {
                   setImage(null);
+                  setImageCrop(null);
                   setImageWidth(null);
                   setImageHeight(null);
                   setImageAlignment('center');
@@ -260,7 +264,7 @@ export default function GroupEditorScreen({
                 </>}
               </View>
             </View>
-          {image && imagePanel === 'crop' && imageRatio && <View style={styles.optionPanel}>
+          {image && imagePanel === 'crop' && originalRatio && <View style={styles.optionPanel}>
             <View style={styles.optionHeader}>
               <Text style={styles.optionTitle}>Crop image</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Close crop editor" onPress={() => setImagePanel(null)} style={styles.closeOptions}>
@@ -269,10 +273,10 @@ export default function GroupEditorScreen({
             </View>
             <ImageCropSelector 
               uri={image}
-              imageWidth={imageRatio.ratio > 1 ? 1000 : 1000 / imageRatio.ratio}
-              imageHeight={imageRatio.ratio > 1 ? 1000 * imageRatio.ratio : 1000}
+              ratio={originalRatio}
               crop={imageCrop}
               onChange={setImageCrop}
+              onInteracting={setResizing}
               onDone={() => setImagePanel(null)}
             />
           </View>}
@@ -312,7 +316,7 @@ export default function GroupEditorScreen({
           {image && !backgroundValid && imagePanel !== 'background' &&
             <Text accessibilityRole="alert" style={styles.helpText}>Open Background to enter a colour as #RRGGBB or clear it.</Text>}
           {image && <Text style={styles.helpText}>Drag the crosshair or use − / + to resize. Overlays also cover transparent parts of an image.</Text>}
-          {image && imageCrop && <Text style={styles.helpText}>Crop applied: showing {Math.round(imageCrop.width)}×{Math.round(imageCrop.height)}px. Use Crop to adjust or reset.</Text>}
+          {image && imageCrop && <Text style={styles.helpText}>Crop applied. Use Crop to adjust or reset.</Text>}
           <Text style={styles.helpText}>New images are reduced to at most 1024 pixels on their longest side to save storage.</Text>
         </ScrollView>
 
@@ -391,6 +395,7 @@ const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackg
     flexDirection: 'row',
     justifyContent: 'center',
     flexWrap: 'wrap',
+    maxWidth: '100%',
     gap: 4,
     marginTop: 8,
     padding: 4,
@@ -398,7 +403,7 @@ const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackg
     backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
   },
   toolbarButton: {
-    width: 62,
+    width: 54,
     minHeight: 58,
     alignItems: 'center',
     justifyContent: 'center',

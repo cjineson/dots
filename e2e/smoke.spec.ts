@@ -409,6 +409,73 @@ test('song editor inserts a tab at the selection', async ({ page }) => {
   await expect(cell).toBeFocused();
 });
 
+test('group image crop responds to touch and survives saving', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Create a group', exact: true }).click({ force: true });
+  await page.getByLabel('Group name').fill('Crop test');
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 400;
+    canvas.height = 200;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = 'red';
+    context.fillRect(0, 0, 200, 200);
+    context.fillStyle = 'blue';
+    context.fillRect(200, 0, 200, 200);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Load image' }).click();
+  await (await chooser).setFiles({ name: 'crop.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+  await page.getByRole('button', { name: 'Crop image' }).click();
+  const toolbar = page.getByTestId('group-image-toolbar');
+  const withinToolbar = await toolbar.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll('[role="button"], [role="radio"]')).every((control) => {
+      const box = control.getBoundingClientRect();
+      return box.left >= bounds.left - 1 && box.right <= bounds.right + 1;
+    });
+  });
+  expect(withinToolbar).toBe(true);
+  const handle = page.getByLabel('Resize crop from bottom right');
+  await handle.scrollIntoViewIfNeeded();
+  const box = await handle.boundingBox();
+  if (!box) throw new Error('Crop handle is not visible');
+  const touch = await page.context().newCDPSession(page);
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 120, y: y - 30 }] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch.detach();
+  const frame = page.getByTestId('crop-selection');
+  await expect.poll(async () => (await frame.boundingBox())!.width).toBeLessThan(200);
+  const cropWidth = (await frame.boundingBox())!.width;
+  const frameBox = await frame.boundingBox();
+  if (!frameBox) throw new Error('Crop selection is not visible');
+  await page.mouse.move(frameBox.x + frameBox.width / 2, frameBox.y + frameBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(frameBox.x + frameBox.width / 2 + 40, frameBox.y + frameBox.height / 2 + 10, { steps: 4 });
+  await page.mouse.up();
+  const preview = page.getByLabel('Group image preview');
+  await expect.poll(async () => {
+    const imageBox = await preview.getByTestId('group-image-crop-content').boundingBox();
+    const previewBox = await preview.boundingBox();
+    if (!imageBox || !previewBox) return false;
+    return imageBox.width > previewBox.width && imageBox.x < previewBox.x;
+  }).toBe(true);
+  await page.getByRole('button', { name: 'Done cropping' }).click();
+  await page.getByRole('button', { name: 'Create group' }).click();
+  await expect(page.getByLabel('Crop test group image')).toBeVisible();
+  await expect(page.getByLabel('Crop test group image').getByTestId('group-image-crop-content')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit Crop test group' }).click();
+  await page.getByRole('button', { name: 'Crop image' }).click();
+  await expect.poll(async () => (await frame.boundingBox())!.width).toBeCloseTo(cropWidth, 0);
+  await page.getByRole('button', { name: 'Reset crop' }).click();
+  await expect.poll(async () => (await frame.boundingBox())!.width).toBeCloseTo(300, 0);
+});
+
 test('group images are optimized and display dimensions can be adjusted', async ({ page }) => {
   await page.goto('/');
   await page.waitForTimeout(1000);

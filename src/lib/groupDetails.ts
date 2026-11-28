@@ -1,9 +1,43 @@
-import type { GroupImageAlignment, GroupImageGradient, GroupImageTint } from '../types';
+import type { GroupImageAlignment, GroupImageGradient, GroupImageTint, ImageCrop } from '../types';
 
 export const MAX_GROUP_IMAGE_LENGTH = 20 * 1024 * 1024;
 export const DEFAULT_GROUP_IMAGE_SIZE = 1024;
 export const DEFAULT_GROUP_IMAGE_HEIGHT = 150;
 export const MAX_GROUP_IMAGE_DISPLAY_SIZE = 2000;
+
+export function isImageCrop(value: unknown): value is ImageCrop | null | undefined {
+  if (value == null) return true;
+  if (typeof value !== 'object' || Array.isArray(value)) return false;
+  const crop = value as Record<string, unknown>;
+  return typeof crop.x === 'number' && Number.isFinite(crop.x) && crop.x >= 0 &&
+    typeof crop.y === 'number' && Number.isFinite(crop.y) && crop.y >= 0 &&
+    typeof crop.width === 'number' && Number.isFinite(crop.width) && crop.width > 0 &&
+    typeof crop.height === 'number' && Number.isFinite(crop.height) && crop.height > 0 &&
+    crop.x + crop.width <= 1.000000001 && crop.y + crop.height <= 1.000000001;
+}
+
+export function parseStoredImageCrop(value: string | null): ImageCrop | null {
+  if (value === null) return null;
+  const parsed: unknown = JSON.parse(value);
+  if (!isImageCrop(parsed) || !parsed) throw new Error('The saved group image crop is invalid.');
+  return parsed;
+}
+
+export function moveImageCrop(crop: ImageCrop, mode: 'move' | 'resize-nw' | 'resize-se', dx: number, dy: number): ImageCrop {
+  const min = 0.02;
+  if (mode === 'move') {
+    return { ...crop, x: Math.max(0, Math.min(1 - crop.width, crop.x + dx)), y: Math.max(0, Math.min(1 - crop.height, crop.y + dy)) };
+  }
+  if (mode === 'resize-se') {
+    return { ...crop, width: Math.max(Math.min(min, 1 - crop.x), Math.min(1 - crop.x, crop.width + dx)),
+      height: Math.max(Math.min(min, 1 - crop.y), Math.min(1 - crop.y, crop.height + dy)) };
+  }
+  const right = crop.x + crop.width;
+  const bottom = crop.y + crop.height;
+  const x = Math.max(0, Math.min(right - Math.min(min, right), crop.x + dx));
+  const y = Math.max(0, Math.min(bottom - Math.min(min, bottom), crop.y + dy));
+  return { x, y, width: right - x, height: bottom - y };
+}
 
 export const GROUP_IMAGE_TINTS: Record<GroupImageTint, string> = {
   warm: 'rgba(255, 164, 64, 0.25)',
