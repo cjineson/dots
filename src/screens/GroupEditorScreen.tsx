@@ -16,6 +16,7 @@ import {
 import type { GestureResponderEvent, LayoutRectangle } from 'react-native';
 
 import GroupImage from '../components/GroupImage';
+import ImageCropSelector from '../components/ImageCropSelector';
 import AppBackground from '../components/AppBackground';
 import BackgroundColourControls from '../components/BackgroundColourControls';
 import { DEFAULT_GROUP_IMAGE_HEIGHT, MAX_GROUP_IMAGE_DISPLAY_SIZE, isGroupImageBackground } from '../lib/groupDetails';
@@ -23,7 +24,7 @@ import { prepareEmbeddedImage } from '../lib/embeddedImage';
 import { useUnsavedChangesPrompt } from '../lib/useUnsavedChangesPrompt';
 import { backgroundSurfaceColor, useAppBackground, useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
-import type { GroupDetails, GroupImageAlignment, GroupImageGradient, GroupImageTint, SetlistGroup } from '../types';
+import type { GroupDetails, GroupImageAlignment, GroupImageGradient, GroupImageTint, SetlistGroup, ImageCrop } from '../types';
 
 type GroupEditorScreenProps = {
   group?: SetlistGroup;
@@ -47,13 +48,14 @@ export default function GroupEditorScreen({
   const [imageHeight, setImageHeight] = useState<number | null>(group?.image_height ?? null);
   const [imageRatio, setImageRatio] = useState<{ uri: string; ratio: number } | null>(null);
   const [imageLayout, setImageLayout] = useState<LayoutRectangle | null>(null);
+  const [imageCrop, setImageCrop] = useState<ImageCrop | null>(group?.image_crop ?? null);
   const resizeStart = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
   const [resizing, setResizing] = useState(false);
   const [imageAlignment, setImageAlignment] = useState<GroupImageAlignment>(group?.image_alignment ?? 'center');
   const [imageTint, setImageTint] = useState<GroupImageTint | null>(group?.image_tint ?? null);
   const [imageGradient, setImageGradient] = useState<GroupImageGradient | null>(group?.image_gradient ?? null);
   const [imageBackground, setImageBackground] = useState(group?.image_background ?? '');
-  const [imagePanel, setImagePanel] = useState<'overlay' | 'background' | 'gradient' | null>(null);
+  const [imagePanel, setImagePanel] = useState<'overlay' | 'background' | 'gradient' | 'crop' | null>(null);
   const [picking, setPicking] = useState(false);
   const backgroundValid = imageBackground === '' || isGroupImageBackground(imageBackground);
   const ratio = imageRatio?.uri === image ? imageRatio.ratio : null;
@@ -81,7 +83,7 @@ export default function GroupEditorScreen({
   };
 
   const { runSave } = useUnsavedChangesPrompt({
-    snapshot: JSON.stringify({ name, description, image, imageWidth, imageHeight, imageAlignment, imageTint, imageGradient, imageBackground }),
+    snapshot: JSON.stringify({ name, description, image, imageWidth, imageHeight, imageAlignment, imageTint, imageGradient, imageBackground, imageCrop }),
     canSave: () => name.trim().length > 0 && !picking && backgroundValid,
     save: () => save(),
   });
@@ -91,7 +93,7 @@ export default function GroupEditorScreen({
       return;
     }
     runSave(
-      () => onSave(name, { description: description.trim() ? description : null, image, image_width: imageWidth, image_height: imageHeight, image_alignment: imageAlignment, image_tint: imageTint, image_gradient: imageGradient, image_background: imageBackground || null }),
+      () => onSave(name, { description: description.trim() ? description : null, image, image_width: imageWidth, image_height: imageHeight, image_alignment: imageAlignment, image_tint: imageTint, image_gradient: imageGradient, image_background: imageBackground || null, image_crop: imageCrop }),
       (error) =>
         Alert.alert(
           group ? 'Save failed' : 'Create failed',
@@ -114,7 +116,7 @@ export default function GroupEditorScreen({
     }
   };
 
-  const toggleImagePanel = (panel: 'overlay' | 'background' | 'gradient') =>
+  const toggleImagePanel = (panel: 'overlay' | 'background' | 'gradient' | 'crop') =>
     setImagePanel((current) => current === panel ? null : panel);
 
   const toolbarContent = (icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'], label: string, color: string, selected = false) => (
@@ -168,7 +170,7 @@ export default function GroupEditorScreen({
             <View testID="group-image-preview-container" style={[styles.preview, image && backgroundValid && imageBackground ? { backgroundColor: imageBackground } : null]} onLayout={(event) =>
               setAvailableWidth(Math.max(1, Math.min(MAX_GROUP_IMAGE_DISPLAY_SIZE, Math.round(event.nativeEvent.layout.width - 24))))}>
               {image && <GroupImage uri={image} width={imageWidth}
-                height={imageHeight} alignment={imageAlignment} tint={imageTint} gradient={imageGradient}
+                height={imageHeight} alignment={imageAlignment} tint={imageTint} gradient={imageGradient} crop={imageCrop}
                 accessibilityLabel="Group image preview" onDimensions={handleDimensions}
                 onLayout={(event) => setImageLayout(event.nativeEvent.layout)} />}
               {image && imageLayout && ratio && visibleWidth > 0 && visibleHeight > 0 && (
@@ -213,6 +215,10 @@ export default function GroupEditorScreen({
                   disabled={!ratio || visibleWidth >= availableWidth} onPress={() => { setImagePanel(null); resizeImage(visibleWidth + 10); }}
                   style={[styles.toolbarButton, (!ratio || visibleWidth >= availableWidth) && styles.disabledButton]}>
                   {toolbarContent('plus', 'Larger', theme.colors.action_primary)}
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Crop image" accessibilityState={{ expanded: imagePanel === 'crop' }} aria-expanded={imagePanel === 'crop'}
+                  onPress={() => toggleImagePanel('crop')} style={styles.toolbarButton}>
+                  {toolbarContent('crop', 'Crop', theme.colors.action_extra, imagePanel === 'crop')}
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel="Colour overlay" accessibilityState={{ expanded: imagePanel === 'overlay' }} aria-expanded={imagePanel === 'overlay'}
                   onPress={() => toggleImagePanel('overlay')} style={styles.toolbarButton}>
@@ -261,6 +267,15 @@ export default function GroupEditorScreen({
                 <MaterialCommunityIcons name="close" size={22} color={theme.colors.text_primary} />
               </Pressable>
             </View>
+            {imagePanel === 'crop' && imageRatio && <View style={styles.cropPanel}>
+              <ImageCropSelector 
+                imageWidth={imageRatio.ratio > 1 ? 1000 : 1000 / imageRatio.ratio}
+                imageHeight={imageRatio.ratio > 1 ? 1000 * imageRatio.ratio : 1000}
+                crop={imageCrop}
+                onChange={setImageCrop}
+                onDone={() => setImagePanel(null)}
+              />
+            </View>}
             {imagePanel === 'overlay' && <View style={styles.sizeChoices}>
               {([['None', null], ['Warm', 'warm'], ['Cool', 'cool'], ['Rose', 'rose'], ['Violet', 'violet'], ['Green', 'green'], ['Sepia', 'sepia']] as const).map(([label, tint]) => (
                 <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: imageTint === tint }}
@@ -290,6 +305,7 @@ export default function GroupEditorScreen({
           {image && !backgroundValid && imagePanel !== 'background' &&
             <Text accessibilityRole="alert" style={styles.helpText}>Open Background to enter a colour as #RRGGBB or clear it.</Text>}
           {image && <Text style={styles.helpText}>Drag the crosshair or use − / + to resize. Overlays also cover transparent parts of an image.</Text>}
+          {image && imageCrop && <Text style={styles.helpText}>Crop applied: showing {Math.round(imageCrop.width)}×{Math.round(imageCrop.height)}px. Use Crop to adjust or reset.</Text>}
           <Text style={styles.helpText}>New images are reduced to at most 1024 pixels on their longest side to save storage.</Text>
         </ScrollView>
 
@@ -391,6 +407,15 @@ const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackg
     borderColor: 'transparent',
   },
   optionPanel: {
+    marginLeft: 32,
+    padding: 12,
+    gap: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.accent_highlight,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface_card, background),
+  },
+  cropPanel: {
     marginLeft: 32,
     padding: 12,
     gap: 10,
