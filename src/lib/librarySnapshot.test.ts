@@ -10,6 +10,7 @@ import {
   suggestSnapshotMatches,
 } from './librarySnapshot';
 import type { LibrarySnapshot } from './librarySnapshot';
+import { DEFAULT_SETTINGS } from './settings';
 
 function library(): LibrarySnapshot {
   return {
@@ -25,6 +26,59 @@ function library(): LibrarySnapshot {
     })),
   };
 }
+
+test('version 2 snapshots validate and round-trip device preferences while version 1 remains supported', () => {
+  const snapshot = library();
+  snapshot.version = 2;
+  snapshot.preferences = {
+    settings: { ...DEFAULT_SETTINGS, backgroundImage: 'data:image/png;base64,AAAA', backgroundImageDarkness: 40,
+      lastExportAt: '2026-01-01T00:00:00.000Z', backupSnoozedUntil: '2026-02-01T00:00:00.000Z' },
+    themePreference: 'light', tagSize: 24,
+    dashboardExpansion: { expandedSetlists: { one: true }, collapsedGroups: { group: true, 'standalone-songs': true } },
+  };
+  assert.deepEqual(parseLibrarySnapshot(JSON.stringify(snapshot)), snapshot);
+  assert.deepEqual(parseLibrarySnapshot(JSON.stringify(library())), library());
+  const invalid = (preferences: unknown) => JSON.stringify({ ...snapshot, preferences });
+  assert.throws(() => parseLibrarySnapshot(invalid(undefined)), /missing device preferences/);
+  assert.throws(() => parseLibrarySnapshot(invalid({ settings: { backgroundImageDarkness: 101 } })), /invalid setting/);
+  assert.throws(() => parseLibrarySnapshot(invalid({ settings: { highContrast: 'true' } })), /invalid setting/);
+  assert.throws(() => parseLibrarySnapshot(invalid({ settings: {}, themePreference: ['dark'] })), /invalid device preferences/);
+  assert.throws(() => parseLibrarySnapshot(invalid({ settings: {}, tagSize: 99 })), /invalid device preferences/);
+  assert.throws(() => parseLibrarySnapshot(invalid({ settings: {}, dashboardExpansion: { expandedSetlists: { missing: true }, collapsedGroups: {} } })), /missing items/);
+  assert.throws(() => parseLibrarySnapshot(JSON.stringify({ ...snapshot, version: 3 })), /not a supported/);
+});
+
+test('snapshot copies and matched merges remap dashboard preferences and preserve local-only state', () => {
+  const local = library();
+  local.version = 2;
+  local.preferences = { settings: { highContrast: true }, dashboardExpansion: {
+    expandedSetlists: { one: true, two: true }, collapsedGroups: { group: true, 'standalone-songs': true },
+  } };
+  const incoming = library();
+  incoming.version = 2;
+  incoming.groups[0].id = 'remote-group';
+  incoming.songs[1].group_id = 'remote-group';
+  incoming.setlists = [incoming.setlists[0]];
+  incoming.setlists[0].id = 'remote-one';
+  incoming.setlists[0].group_id = 'remote-group';
+  incoming.preferences = { settings: { highContrast: false }, dashboardExpansion: {
+    expandedSetlists: { 'remote-one': true }, collapsedGroups: { 'remote-group': true },
+  } };
+  let counter = 0;
+  const copied = copyLibrarySnapshot(local, incoming, () => `copy-${++counter}`).snapshot;
+  assert.deepEqual(copied.preferences?.dashboardExpansion, {
+    expandedSetlists: { one: true, two: true, [copied.setlists[2].id]: true },
+    collapsedGroups: { group: true, [copied.groups[1].id]: true },
+  });
+  const mapped = mapSnapshotMatches(local, incoming, suggestSnapshotMatches(local, incoming));
+  const merged = mergeLibrarySnapshots(local, mapped, {}).snapshot;
+  assert.deepEqual(merged.preferences?.dashboardExpansion, {
+    expandedSetlists: { one: true, two: true }, collapsedGroups: { group: true },
+  });
+  assert.equal(merged.preferences?.settings.highContrast, false);
+  assert.deepEqual(parseLibrarySnapshot(JSON.stringify(copied)), JSON.parse(JSON.stringify(copied)));
+  assert.deepEqual(parseLibrarySnapshot(JSON.stringify(merged)), JSON.parse(JSON.stringify(merged)));
+});
 
 test('snapshots preserve artists and inherit them when merging older snapshots', () => {
   const local = library();
@@ -206,6 +260,12 @@ test('group details survive snapshot copies and merges with older snapshots', ()
   const local = library();
   local.groups[0].description = 'Our band';
   local.groups[0].image = 'data:image/png;base64,AAAA';
+  local.groups[0].image_width = 220;
+  local.groups[0].image_height = 90;
+  local.groups[0].image_alignment = 'right';
+  local.groups[0].image_tint = 'violet';
+  local.groups[0].image_gradient = 'light';
+  local.groups[0].image_background = '#123456';
   const older = library();
   older.groups[0].name = 'Renamed band';
   const conflict = getSnapshotConflicts(local, older);
@@ -214,11 +274,33 @@ test('group details survive snapshot copies and merges with older snapshots', ()
   assert.equal(result.groups[0].name, 'Renamed band');
   assert.equal(result.groups[0].description, 'Our band');
   assert.equal(result.groups[0].image, 'data:image/png;base64,AAAA');
+  assert.equal(result.groups[0].image_width, 220);
+  assert.equal(result.groups[0].image_height, 90);
+  assert.equal(result.groups[0].image_alignment, 'right');
+  assert.equal(result.groups[0].image_tint, 'violet');
+  assert.equal(result.groups[0].image_gradient, 'light');
+  assert.equal(result.groups[0].image_background, '#123456');
+  older.groups[0].image_background = null;
+  assert.equal(mergeLibrarySnapshots(local, older, { 'group:group': 'incoming' }).snapshot.groups[0].image_background, null);
+  older.groups[0].image_alignment = null;
+  assert.equal(mergeLibrarySnapshots(local, older, { 'group:group': 'incoming' }).snapshot.groups[0].image_alignment, null);
   let counter = 0;
   const copy = copyLibrarySnapshot(library(), local, () => `copy-${++counter}`).snapshot;
   assert.equal(copy.groups[1].description, 'Our band');
   assert.equal(copy.groups[1].image, 'data:image/png;base64,AAAA');
+  assert.equal(copy.groups[1].image_width, 220);
+  assert.equal(copy.groups[1].image_tint, 'violet');
+  assert.equal(copy.groups[1].image_background, '#123456');
   assert.deepEqual(parseLibrarySnapshot(JSON.stringify(local)), local);
+  assert.throws(() => parseLibrarySnapshot(JSON.stringify({
+    ...local, groups: [{ ...local.groups[0], image_gradient: 'invalid' }],
+  })), /invalid or duplicate group/);
+  assert.throws(() => parseLibrarySnapshot(JSON.stringify({
+    ...local, groups: [{ ...local.groups[0], image_background: '#12345' }],
+  })), /invalid or duplicate group/);
+  local.groups[0].image_height = 2001;
+  assert.throws(() => parseLibrarySnapshot(JSON.stringify(local)), /invalid or duplicate group/);
+  local.groups[0].image_height = 90;
   local.groups[0].image = 'https://example.com/image.png';
   assert.throws(() => parseLibrarySnapshot(JSON.stringify(local)), /invalid or duplicate group/);
 });

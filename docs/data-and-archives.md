@@ -25,7 +25,7 @@ Import matches existing setlists by name and group (and songs in `partial` setli
 
 Version 5 per-setlist fields (all optional): `location`, `latitude`, `longitude` (validated ranges), `notes`, `date`, `time`, group name. Version 6 adds a root `songs` array for standalone songs; setlist items remain ordered songs and breaks. Songs carry an optional artist, cue document, text size and tags. Earlier versions lack some of these fields. Older apps ignore the artist and may discard it when re-exporting. Add tests in `setlistArchive.test.ts` for any format change and keep v1 import working.
 
-Selective exports can include optional group descriptions and images. They are restored for new groups, but importing into an existing group does not overwrite its details. Older app versions ignore these fields and may discard them when re-exporting.
+Selective exports can include optional group descriptions, images, display dimensions, alignment, background colour and image effects. They are restored for new groups, but importing into an existing group does not overwrite its details. Older app versions may ignore these fields, discard them when re-exporting, or reject newer filter and gradient options.
 
 ## Full-library snapshots
 
@@ -38,7 +38,11 @@ Snapshot exports do not reset the existing backup reminder, because the app
 cannot confirm whether the share sheet saved the file.
 
 On the other device, return to the dashboard, open Settings → **Import** and
-select the snapshot. Its preview offers:
+select the snapshot. Choose **Copy settings and dashboard display state** to also
+restore the source device's settings, theme, tag size, background image and backup
+reminder dates. This is off by default. Without it, settings remain on this device.
+Version 1 snapshots contain no settings and always leave them unchanged. The preview
+offers:
 
 - **Replace:** replace the entire library, including removing items absent from
   the file. Export and verify a separate backup first; replacement is confirmed
@@ -56,20 +60,23 @@ select the snapshot. Its preview offers:
   Items from both versions of a setlist are retained, with items absent from the
   chosen version appended. A song choice affects every setlist linked to it.
   Duplicate group names are renamed and listed before confirmation. This is not
-  a field-by-field merge or ongoing sync.
+  a field-by-field merge or ongoing sync. When copying display state, matched
+  and copied groups and setlists are mapped to their resulting IDs; local-only
+  items retain their display state.
 
 Snapshots made from independently created libraries or old archives have
 different IDs even when titles match. Suggested matches require your approval;
 other items are added separately. Already-existing duplicates on one device
 are not automatically combined. Start by restoring a snapshot onto the second
 device when possible. A snapshot
-preserves songs, shared links, groups, ordering, cues, breaks and gig details;
-settings and dashboard display state stay local. The separate
-`dots-library-snapshot` version 1 format is not understood by older Dots
-versions. The existing selective v6 archive export and v1–v6 imports remain
+preserves songs, shared links, groups, ordering, cues, breaks, gig details and
+device preferences. New snapshots use `dots-library-snapshot` version 2; update
+both devices to a version of Dots that supports it before transferring. Older
+apps reject version 2 rather than silently dropping settings. This version of
+Dots still imports version 1 snapshots. The existing selective v6 archive export and v1–v6 imports remain
 available. Neither snapshots nor manual merge replace independent backups.
 
-Snapshots also include group descriptions and images. When merging an older snapshot that lacks these fields, the current group's details are retained. Replacing with an older snapshot has no group details to restore.
+Snapshots also include group descriptions, images and image display dimensions, alignment, background colour and effects. When merging an older snapshot that lacks these fields, the current group's details are retained. Replacing with an older snapshot uses defaults for missing details. Older app versions may reject snapshots using newer filter and gradient options.
 
 Snapshots also include song artists. Merging an older snapshot without an artist field keeps the local artist on matched songs; replacing with an older snapshot clears artists.
 

@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 
 import DateTimeField from '../components/DateTimeField';
+import AppBackground from '../components/AppBackground';
 import { hasMapTarget, openInMaps } from '../lib/maps';
 import { useUnsavedChangesPrompt } from '../lib/useUnsavedChangesPrompt';
 import { useTheme } from '../themeContext';
@@ -144,6 +145,7 @@ export default function SetlistDetailsScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
+      <AppBackground />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardArea}

@@ -20,7 +20,7 @@ PR numbers (`#n`) refer to the old `cjineson/gigbox` repo. The full PR descripti
 - **Songs can be standalone.** A `songs` row with no `setlist_songs` link is valid, and can sit at top level or in a group (`songs.group_id`, `songs.sort_order`). Removing a song from its last setlist keeps it standalone unless the user explicitly deletes it. The old "Ungrouped songs" holding setlist was migrated away (#33, #51, #53).
 - **Notes are songs with `songs.is_note = 1`** (chat prompts, reminders between songs), so editing, cues, reordering and live view are shared. They only exist inside setlists (never standalone; removed with their last setlist), have an optional title (blank becomes `untitled-nnn`), and are copied like songs, except copying within the same setlist makes a plain copy with no tag. Archives mark them with an optional `note: true` on song items (still v6; older apps import them as songs).
 - **Groups are one level deep** and removing a group never deletes its setlists or songs; they move to the top level (#17, #53).
-- **Group details** are optional text and an embedded image in SQLite and exports. Images default to 1024 pixels on the longest side, with an original-resolution option; PNG stays PNG for transparency. Selective imports never overwrite details on an existing group.
+- **Group details** are optional text and an embedded image in SQLite and exports. Newly selected images are limited to 1024 pixels on the longest side to save storage; existing and imported images are not rewritten. PNG stays PNG for transparency. Display dimensions, alignment, optional image background and colour/gradient overlays are independent of stored resolution; the image fits proportionally within those bounds, with full width, 150 points high and centred alignment as the defaults. The details card fits the image width plus padding, exposing the app background around it, and is capped at the indented available width. The group background fills that card; overlays cover the image rectangle, including transparent areas. Selective imports never overwrite details on an existing group.
 - **Cue content is a versioned `cue_document`** (blocks, styles, tables). Plain-text `notes_raw_text` is kept for legacy songs. Cue text saved as pure white (`#FFFFFF`) means "theme text colour" so it stays readable in light mode (#8, #30).
 - **Text size**: songs without their own size follow the default setting; per-song and per-block sizes can be cleared with "Reset all song text sizes". Maximum size is 128 (#21, #53).
 - **Tags** have 13 soft colours. Older app versions reject archives using the newer colours (#49).
@@ -39,7 +39,10 @@ PR numbers (`#n`) refer to the old `cjineson/gigbox` repo. The full PR descripti
   matching different IDs by unique name or identical non-empty song text. It
   retains local-only items and requires explicit record-level choices. Deletions
   are never inferred. Snapshots do not change the selective v6 archive or require
-  cloud accounts; device settings remain local.
+  cloud accounts. Version 2 snapshots also include device settings and dashboard
+  display state, applied only when explicitly selected; version 1 keeps local
+  preferences. Copy and merge remap incoming display IDs while preserving
+  local-only items. Older apps reject version 2 rather than dropping preferences.
 
 ## Views and interaction
 
@@ -66,6 +69,7 @@ PR numbers (`#n`) refer to the old `cjineson/gigbox` repo. The full PR descripti
 
 - `ThemeProvider`/`useTheme`; styles are built per theme with `createStyles(theme)` in `useMemo`. Never hard-code text or background colours (#30).
 - Palettes (stage, pretty, aqua, chill, beige, goth, forest, slate, clay, mono) each have dark and light variants chosen by the Dark/Light/System preference, plus a high-contrast overlay (#44, #45, #49). A stored `girlie` palette value migrates to Pretty.
+- Optional app backgrounds combine a colour, optimised local image (up to 3072 px on its longest side for iPad Pro displays, with the existing 20 MiB encoded limit) and gradient behind screens, softened with the active palette to protect readability. Optional blur and darkness filters affect only the image and default to off. Images fit centred in the screen at 100%; moving or enlarging them can crop them. Fill centres and scales the image to cover the screen, including images with very different aspect ratios. Image position and scale affect display only and use screen-relative offsets. App cards show the softened background when set; explicit group image background colours, input fields, dialogs and native navigation headers retain their own surfaces. Background settings can be transferred with a full-library snapshot.
 
 ## Things tried and reversed
 

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { useTheme } from '../themeContext';
+import { backgroundSurfaceColor, useAppBackground, useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
 import { searchSongEntries } from '../lib/songSearch';
 import { displaySongTitle } from '../lib/songTitle';
@@ -16,7 +16,8 @@ type SongSearchPanelProps = {
 
 export default function SongSearchPanel({ entries, onSelect, onClose }: SongSearchPanelProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const background = useAppBackground();
+  const styles = useMemo(() => createStyles(theme, background), [theme, background]);
   const [query, setQuery] = useState('');
   const results = useMemo(() => searchSongEntries(entries, query), [entries, query]);
 
@@ -74,14 +75,14 @@ export default function SongSearchPanel({ entries, onSelect, onClose }: SongSear
   );
 }
 
-const createStyles = (theme: AppTheme) => StyleSheet.create({
+const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackground>) => StyleSheet.create({
   panel: {
     marginHorizontal: 12,
     marginBottom: 8,
     borderWidth: 1,
     borderColor: theme.colors.border_contrast,
     borderRadius: 12,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
   },
   inputRow: {
     flexDirection: 'row',

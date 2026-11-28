@@ -23,13 +23,14 @@ import {
   serializeCueDocument,
 } from '../lib/cueDocument';
 import PerformanceCueContent from '../components/PerformanceCueContent';
+import AppBackground from '../components/AppBackground';
 import SongTagsView from '../components/SongTags';
 import { makeId } from '../lib/uuid';
 import { undoAutoPeriod } from '../lib/autoPeriod';
 import { deriveNoteTitle } from '../lib/noteTitle';
 import { displaySongTitle } from '../lib/songTitle';
 import { useUnsavedChangesPrompt } from '../lib/useUnsavedChangesPrompt';
-import { useTheme } from '../themeContext';
+import { backgroundSurfaceColor, useAppBackground, useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
 import type { CueBlock, CueDocument, CueTextColor, Song, SongTag, TagColor } from '../types';
 
@@ -69,7 +70,8 @@ export default function SongEditorScreen({
   onPlay,
 }: SongEditorScreenProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const background = useAppBackground();
+  const styles = useMemo(() => createStyles(theme, background), [theme, background]);
   const [title, setTitle] = useState(initialSong?.title_derived ? '' : initialSong?.title ?? '');
   const [artist, setArtist] = useState(initialSong?.artist ?? '');
   const [keyboardOffset, setKeyboardOffset] = useState(0);
@@ -291,7 +293,7 @@ export default function SongEditorScreen({
   };
 
   const renderBlock = (block: CueBlock, index: number) => (
-    <View key={block.id} style={styles.blockCard}>
+    <View key={block.id} testID="song-editor-block-card" style={styles.blockCard}>
       <View style={styles.blockHeader}>
         <Text style={styles.blockType}>
           {block.type === 'section' ? 'HEADING' : block.type === 'table' ? 'TABLE' : isNote ? 'NOTE TEXT' : 'SONG TEXT'}
@@ -413,6 +415,7 @@ export default function SongEditorScreen({
       style={styles.screen}
       onLayout={() => screenRef.current?.measureInWindow((_x, y) => setKeyboardOffset(y))}
     >
+      <AppBackground />
       <KeyboardAvoidingView
         style={styles.keyboardArea}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -563,7 +566,7 @@ export default function SongEditorScreen({
           <Text numberOfLines={2} style={styles.previewSongTitle}>{displaySongTitle(currentSong)}</Text>
           <SongTagsView tags={tags} />
         </View>
-        <View style={styles.previewCueBox}>
+        <View testID="song-editor-preview-card" style={styles.previewCueBox}>
           {previewCueBlocks.length > 0 ? (
             <ScrollView
               nestedScrollEnabled
@@ -606,7 +609,7 @@ export default function SongEditorScreen({
   );
 }
 
-const createStyles = (theme: AppTheme) => StyleSheet.create({
+const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackground>) => StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.background,
@@ -727,7 +730,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontWeight: '700',
   },
   blockCard: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
     borderWidth: 1,
     borderColor: theme.colors.border_contrast,
     borderRadius: 12,
@@ -861,7 +864,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   previewCueBox: {
     minHeight: 240,
-    backgroundColor: theme.colors.surface_card,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface_card, background),
     borderWidth: 2,
     borderColor: theme.colors.border_contrast,
     borderRadius: 16,

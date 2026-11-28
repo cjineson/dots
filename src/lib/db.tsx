@@ -16,7 +16,7 @@ import { findVariantConflict } from './songCopy';
 import { deriveNoteTitle } from './noteTitle';
 import { makeId } from './uuid';
 import { parseLibrarySnapshot } from './librarySnapshot';
-import { isGroupImage } from './groupDetails';
+import { isGroupImage, isGroupImageAlignment, isGroupImageBackground, isGroupImageDisplaySize, isGroupImageGradient, isGroupImageTint } from './groupDetails';
 import type { LibrarySnapshot, SnapshotGroup, SnapshotItem, SnapshotSetlist, SnapshotSong } from './librarySnapshot';
 import type {
   DashboardExpansionState,
@@ -35,7 +35,7 @@ const db = SQLite.openDatabaseSync('gigbox.db');
 
 export function getLibrarySnapshot(): LibrarySnapshot {
   const groups = db.getAllSync<SnapshotGroup>(
-    'SELECT id, name, order_index, description, image FROM setlist_groups ORDER BY order_index, id',
+    'SELECT id, name, order_index, description, image, image_width, image_height, image_alignment, image_tint, image_gradient, image_background FROM setlist_groups ORDER BY order_index, id',
   );
   const songs = db.getAllSync<SnapshotSong>(
     'SELECT id, title, artist, notes_raw_text, font_size, cue_document, tags, group_id, sort_order, is_note FROM songs ORDER BY id',
@@ -56,12 +56,24 @@ export function getLibrarySnapshot(): LibrarySnapshot {
       ? { kind: 'song' as const, id: item.id, sort_order: item.sort_order }
       : item),
   }));
+  const expansion = getDashboardExpansionState();
   return parseLibrarySnapshot(JSON.stringify({
-    format: 'dots-library-snapshot', version: 1, exportedAt: new Date().toISOString(), groups, songs, setlists,
+    format: 'dots-library-snapshot', version: 2, exportedAt: new Date().toISOString(), groups, songs, setlists,
+    preferences: {
+      settings: getAppSettings(),
+      themePreference: getThemePreference(),
+      tagSize: getTagSize(),
+      dashboardExpansion: {
+        expandedSetlists: Object.fromEntries(Object.entries(expansion.expandedSetlists)
+          .filter(([id]) => setlists.some((setlist) => setlist.id === id))),
+        collapsedGroups: Object.fromEntries(Object.entries(expansion.collapsedGroups)
+          .filter(([id]) => id === 'standalone-songs' || groups.some((group) => group.id === id))),
+      },
+    },
   }));
 }
 
-export function replaceLibrarySnapshot(snapshot: LibrarySnapshot, expected: LibrarySnapshot): void {
+export function replaceLibrarySnapshot(snapshot: LibrarySnapshot, expected: LibrarySnapshot, applyPreferences = false): void {
   const validated = parseLibrarySnapshot(JSON.stringify(snapshot));
   db.withTransactionSync(() => {
     const current = getLibrarySnapshot();
@@ -70,8 +82,8 @@ export function replaceLibrarySnapshot(snapshot: LibrarySnapshot, expected: Libr
     }
     db.execSync('DELETE FROM setlist_songs; DELETE FROM setlist_breaks; DELETE FROM setlists; DELETE FROM songs; DELETE FROM setlist_groups;');
     for (const group of validated.groups) {
-      db.runSync('INSERT INTO setlist_groups (id, name, order_index, description, image) VALUES (?, ?, ?, ?, ?)',
-        [group.id, group.name, group.order_index, group.description ?? null, group.image ?? null]);
+      db.runSync('INSERT INTO setlist_groups (id, name, order_index, description, image, image_width, image_height, image_alignment, image_tint, image_gradient, image_background) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [group.id, group.name, group.order_index, group.description ?? null, group.image ?? null, group.image_width ?? null, group.image_height ?? null, group.image_alignment ?? null, group.image_tint ?? null, group.image_gradient ?? null, group.image_background ?? null]);
     }
     for (const song of validated.songs) {
       db.runSync(
@@ -94,7 +106,16 @@ export function replaceLibrarySnapshot(snapshot: LibrarySnapshot, expected: Libr
         }
       }
     }
-    const expansion = getDashboardExpansionState();
+    const preferences = applyPreferences ? validated.preferences : undefined;
+    if (preferences) {
+      for (const key of Object.keys(preferences.settings) as (keyof AppSettings)[]) {
+        const value = preferences.settings[key];
+        if (value !== undefined) saveAppSetting(key, value);
+      }
+      if (preferences.themePreference !== undefined) saveThemePreference(preferences.themePreference);
+      if (preferences.tagSize !== undefined) saveTagSize(preferences.tagSize);
+    }
+    const expansion = preferences?.dashboardExpansion ?? getDashboardExpansionState();
     const setlistIds = new Set(validated.setlists.map(({ id }) => id));
     const groupIds = new Set(validated.groups.map(({ id }) => id));
     saveDashboardExpansionState({
@@ -165,9 +186,14 @@ export function initializeDatabase(): void {
 
   const songColumns = db.getAllSync<{ name: string }>('PRAGMA table_info(songs)');
   const groupColumns = db.getAllSync<{ name: string }>('PRAGMA table_info(setlist_groups)');
-  for (const column of ['description', 'image']) {
+  for (const column of ['description', 'image', 'image_alignment', 'image_tint', 'image_gradient', 'image_background']) {
     if (!groupColumns.some((existing) => existing.name === column)) {
       db.execSync(`ALTER TABLE setlist_groups ADD COLUMN ${column} TEXT`);
+    }
+  }
+  for (const column of ['image_width', 'image_height']) {
+    if (!groupColumns.some((existing) => existing.name === column)) {
+      db.execSync(`ALTER TABLE setlist_groups ADD COLUMN ${column} INTEGER`);
     }
   }
   if (!songColumns.some((column) => column.name === 'font_size')) {
@@ -256,7 +282,7 @@ function migrateUngroupedSongsSetlist(): void {
 
 export function getSetlistGroups(): SetlistGroup[] {
   return db.getAllSync<SetlistGroup>(
-    'SELECT id, name, order_index, description, image FROM setlist_groups ORDER BY order_index ASC, name COLLATE NOCASE ASC',
+    'SELECT id, name, order_index, description, image, image_width, image_height, image_alignment, image_tint, image_gradient, image_background FROM setlist_groups ORDER BY order_index ASC, name COLLATE NOCASE ASC',
   );
 }
 
@@ -274,7 +300,13 @@ function seedBackupReminderDelay(): void {
 }
 
 export function getAppSettings(): AppSettings {
-  seedBackupReminderDelay();
+  const initialized = db.getFirstSync<{ key: string }>(
+    "SELECT key FROM app_migrations WHERE key = 'backup_reminder_initialized'",
+  );
+  if (!initialized) {
+    seedBackupReminderDelay();
+    db.runSync("INSERT INTO app_migrations (key) VALUES ('backup_reminder_initialized')");
+  }
   const rows = db.getAllSync<{ key: string; value: string }>('SELECT key, value FROM app_settings');
   return parseSettings(Object.fromEntries(rows.map((row) => [row.key, row.value])));
 }
@@ -400,13 +432,14 @@ export function createSetlistGroup(name: string, details: GroupDetails = { descr
     throw new Error('Group name cannot be empty.');
   }
   if (details.image !== null && !isGroupImage(details.image)) throw new Error('The group image is invalid or too large.');
+  if (!isGroupImageDisplaySize(details.image_width) || !isGroupImageDisplaySize(details.image_height) || !isGroupImageAlignment(details.image_alignment) || !isGroupImageTint(details.image_tint) || !isGroupImageGradient(details.image_gradient) || !isGroupImageBackground(details.image_background)) throw new Error('The group image display options are invalid.');
   const id = makeId();
   const orderIndex = db.getFirstSync<{ maxIndex: number | null }>(
     'SELECT MAX(order_index) AS maxIndex FROM setlist_groups',
   )?.maxIndex;
   db.runSync(
-    'INSERT INTO setlist_groups (id, name, order_index, description, image) VALUES (?, ?, ?, ?, ?)',
-    [id, cleanedName, (orderIndex ?? -1) + 1, details.description, details.image],
+    'INSERT INTO setlist_groups (id, name, order_index, description, image, image_width, image_height, image_alignment, image_tint, image_gradient, image_background) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [id, cleanedName, (orderIndex ?? -1) + 1, details.description, details.image, details.image_width ?? null, details.image_height ?? null, details.image_alignment ?? null, details.image_tint ?? null, details.image_gradient ?? null, details.image_background ?? null],
   );
   return { id, name: cleanedName, order_index: (orderIndex ?? -1) + 1, ...details };
 }
@@ -417,9 +450,10 @@ export function updateSetlistGroup(groupId: string, name: string, details: Group
     throw new Error('Group name cannot be empty.');
   }
   if (details.image !== null && !isGroupImage(details.image)) throw new Error('The group image is invalid or too large.');
+  if (!isGroupImageDisplaySize(details.image_width) || !isGroupImageDisplaySize(details.image_height) || !isGroupImageAlignment(details.image_alignment) || !isGroupImageTint(details.image_tint) || !isGroupImageGradient(details.image_gradient) || !isGroupImageBackground(details.image_background)) throw new Error('The group image display options are invalid.');
   const result = db.runSync(
-    'UPDATE setlist_groups SET name = ?, description = ?, image = ? WHERE id = ?',
-    [cleanedName, details.description, details.image, groupId],
+    'UPDATE setlist_groups SET name = ?, description = ?, image = ?, image_width = ?, image_height = ?, image_alignment = ?, image_tint = ?, image_gradient = ?, image_background = ? WHERE id = ?',
+    [cleanedName, details.description, details.image, details.image_width ?? null, details.image_height ?? null, details.image_alignment ?? null, details.image_tint ?? null, details.image_gradient ?? null, details.image_background ?? null, groupId],
   );
   if (result.changes === 0) {
     throw new Error('The group to update could not be found.');
@@ -1150,8 +1184,8 @@ export function importSetlists(library: ImportedLibrary, mode: ImportMode = 'cop
         const groupId = makeId();
         const details = library.groupDetails?.find((item) => item.name.toLocaleLowerCase() === normalizedName);
         db.runSync(
-          'INSERT INTO setlist_groups (id, name, order_index, description, image) VALUES (?, ?, ?, ?, ?)',
-          [groupId, groupName.trim(), nextGroupOrderIndex++, details?.description ?? null, details?.image ?? null],
+          'INSERT INTO setlist_groups (id, name, order_index, description, image, image_width, image_height, image_alignment, image_tint, image_gradient, image_background) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [groupId, groupName.trim(), nextGroupOrderIndex++, details?.description ?? null, details?.image ?? null, details?.image_width ?? null, details?.image_height ?? null, details?.image_alignment ?? null, details?.image_tint ?? null, details?.image_gradient ?? null, details?.image_background ?? null],
         );
         knownGroups.set(normalizedName, groupId);
       }

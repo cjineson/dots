@@ -16,9 +16,10 @@ import {
   View,
 } from 'react-native';
 
-import { useTheme } from '../themeContext';
+import { backgroundSurfaceColor, useTheme } from '../themeContext';
 import type { AppTheme } from '../theme';
 import SongTags from '../components/SongTags';
+import AppBackground from '../components/AppBackground';
 import FontSizeZoomControl, { barMetrics } from '../components/FontSizeZoomControl';
 import PerformanceCueContent from '../components/PerformanceCueContent';
 import SongSearchPanel from '../components/SongSearchPanel';
@@ -100,7 +101,7 @@ export default function LivePerformanceScreen({
 }: LivePerformanceScreenProps) {
   useScreenAwake(settings.keepAwake);
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme, settings), [theme, settings]);
   const item = items[index];
   const song = item?.kind === 'song' ? item.song : undefined;
   const [savedCueDocuments, setSavedCueDocuments] = useState<Record<string, CueDocument>>({});
@@ -333,6 +334,7 @@ export default function LivePerformanceScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
+      <AppBackground />
       <KeyboardAvoidingView style={styles.keyboardArea} behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={isCueEditing}>
       <View style={styles.topBar}>
         {isCueEditing ? (
@@ -671,7 +673,9 @@ export default function LivePerformanceScreen({
       )}
 
       <View style={styles.boxGestureArea} {...swipeResponder.panHandlers}>
-        <View onLayout={handleBoxLayout} style={[styles.box, { backgroundColor: theme.colors.surface_card }]}>
+        <View testID="performance-card" onLayout={handleBoxLayout} style={[styles.box, {
+          backgroundColor: backgroundSurfaceColor(theme.colors.surface_card, settings),
+        }]}>
           {item?.kind === 'break' ? (
             <View style={styles.breakContent}>
               <MaterialCommunityIcons
@@ -729,7 +733,7 @@ export default function LivePerformanceScreen({
   );
 }
 
-const createStyles = (theme: AppTheme) => StyleSheet.create({
+const createStyles = (theme: AppTheme, background: AppSettings) => StyleSheet.create({
   keyboardArea: {
     flex: 1,
   },
@@ -801,7 +805,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border_contrast,
     borderRadius: 12,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
   },
   tagInputRow: {
     flexDirection: 'row',
