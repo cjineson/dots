@@ -982,21 +982,22 @@ export default function DashboardScreen({
               const groupSetlists = setlists.filter((setlist) => setlist.group_id === group.id);
               const groupSongCount = standaloneSongs.filter((song) => song.group_id === group.id).length;
               return (
-                <View key={entry.key} style={styles.groupBranch}>
-                  <View style={styles.groupHeader}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${group.name} group`}
-                      accessibilityState={{ expanded: !collapsed }}
-                      onPress={() => toggleGroup(group.id)}
+                <Pressable
+                  key={entry.key}
+                  onPress={() => toggleGroup(group.id)}
+                  style={styles.groupBranch}
+                >
+                  <View style={styles.groupHeader} pointerEvents="box-none">
+                    <View
                       style={styles.groupExpandButton}
+                      pointerEvents="none"
                     >
                       <MaterialCommunityIcons
                         name={collapsed ? 'chevron-right' : 'chevron-down'}
                         size={22}
                         color={theme.colors.text_secondary}
                       />
-                    </Pressable>
+                    </View>
                     <MaterialCommunityIcons
                       name="folder"
                       size={20}
@@ -1033,7 +1034,7 @@ export default function DashboardScreen({
                   {(group.image || (!collapsed && group.description)) && (
                     <GroupDetails group={group} collapsed={collapsed} styles={styles} />
                   )}
-                </View>
+                </Pressable>
               );
             }
             if (entry.type === 'songs') {
@@ -1064,14 +1065,14 @@ export default function DashboardScreen({
             );
           })}
           {topLevelSongs.length > 0 && (
-            <View style={styles.songsSection}>
-              <View style={styles.groupHeader}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${songsCollapsed ? 'Expand' : 'Collapse'} Songs`}
-                  accessibilityState={{ expanded: !songsCollapsed }}
-                  onPress={() => toggleGroup(STANDALONE_SOURCE)}
+            <Pressable
+              onPress={() => toggleGroup(STANDALONE_SOURCE)}
+              style={styles.songsSection}
+            >
+              <View style={styles.groupHeader} pointerEvents="box-none">
+                <View
                   style={styles.songsToggle}
+                  pointerEvents="none"
                 >
                   <MaterialCommunityIcons
                     name={songsCollapsed ? 'chevron-right' : 'chevron-down'}
@@ -1085,14 +1086,14 @@ export default function DashboardScreen({
                   />
                   <Text style={styles.groupName}>Songs</Text>
                   <Text style={styles.groupCount}>{topLevelSongs.length}</Text>
-                </Pressable>
+                </View>
               </View>
               {!songsCollapsed && (
                 <View testID="dashboard-songs-card" style={[styles.standaloneSongs, styles.indentedCard]}>
                   {renderSongList(topLevelSongs)}
                 </View>
               )}
-            </View>
+            </Pressable>
           )}
           </>
         )}

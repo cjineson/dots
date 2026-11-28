@@ -14,6 +14,8 @@ export type Setlist = {
 
 export type SetlistHeaderDetails = Pick<Setlist, 'name' | 'location' | 'date' | 'time'>;
 
+export type ImageCrop = { x: number; y: number; width: number; height: number };
+
 export type SetlistGroup = {
   id: string;
   name: string;
@@ -26,12 +28,13 @@ export type SetlistGroup = {
   image_tint?: GroupImageTint | null;
   image_gradient?: GroupImageGradient | null;
   image_background?: string | null;
+  image_crop?: ImageCrop | null;
 };
 
 export type GroupImageAlignment = 'left' | 'center' | 'right';
 export type GroupImageTint = 'warm' | 'cool' | 'rose' | 'violet' | 'green' | 'sepia';
 export type GroupImageGradient = 'dark' | 'dark-top' | 'light' | 'warm' | 'cool';
-export type GroupDetails = { description: string | null; image: string | null; image_width?: number | null; image_height?: number | null; image_alignment?: GroupImageAlignment | null; image_tint?: GroupImageTint | null; image_gradient?: GroupImageGradient | null; image_background?: string | null };
+export type GroupDetails = { description: string | null; image: string | null; image_width?: number | null; image_height?: number | null; image_alignment?: GroupImageAlignment | null; image_tint?: GroupImageTint | null; image_gradient?: GroupImageGradient | null; image_background?: string | null; image_crop?: ImageCrop | null };
 export type ArchiveGroupDetails = GroupDetails & { name: string };
 
 export type Song = {

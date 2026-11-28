@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, StyleSheet, View, useWindowDimensions, ScaledSize } from 'react-native';
 import { useAppBackground, useTheme } from '../themeContext';
 import type { AppBackgroundGradient } from '../lib/settings';
 
@@ -23,6 +23,11 @@ export default function AppBackground({ colorOverride, positionOverride, blurOve
   const windowSize = useWindowDimensions();
   const backgroundColor = colorOverride === undefined ? savedColor : colorOverride;
   const theme = useTheme();
+
+  useEffect(() => {
+    setSize({ width: windowSize.width, height: windowSize.height });
+  }, [windowSize.width, windowSize.height]);
+
   const blur = (blurOverride ?? backgroundImageBlur) * (preview ? size.width / Math.max(1, windowSize.width) : 1);
   const darkness = darknessOverride ?? backgroundImageDarkness;
   const imageStyle = [StyleSheet.absoluteFill, { transform: [
@@ -39,10 +44,10 @@ export default function AppBackground({ colorOverride, positionOverride, blurOve
       }}
       style={[StyleSheet.absoluteFill, { overflow: 'hidden', backgroundColor: backgroundColor ?? theme.colors.background }]}>
       {backgroundImage && <>
-        <Image testID={preview ? 'app-background-preview-image' : 'app-background-image'} source={{ uri: backgroundImage }} resizeMode="contain"
+        <Image testID={preview ? 'app-background-preview-image' : 'app-background-image'} source={{ uri: backgroundImage }} resizeMode="cover"
           blurRadius={blur} style={imageStyle} />
         {darkness > 0 && <Image testID={preview ? 'app-background-preview-darkness' : 'app-background-darkness'}
-          source={{ uri: backgroundImage }} resizeMode="contain" blurRadius={blur} accessible={false}
+          source={{ uri: backgroundImage }} resizeMode="cover" blurRadius={blur} accessible={false}
           style={[...imageStyle, { tintColor: '#000000', opacity: darkness / 100 }]} />}
       </>}
       {backgroundGradient !== 'none' && <LinearGradient testID={preview ? 'app-background-preview-gradient' : 'app-background-gradient'} colors={GRADIENTS[backgroundGradient]} style={StyleSheet.absoluteFill} />}
