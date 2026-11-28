@@ -24,15 +24,19 @@ export default function ImageCropSelector({ uri, imageWidth, imageHeight, crop, 
   const displayHeight = imageHeight * displayScale;
 
   const handlePointerDown = (type: 'move' | 'resize-se' | 'resize-nw', event: any) => {
+    const pageX = event.pageX;
+    const pageY = event.pageY;
     setDragging(type);
-    setStartState({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, crop: currentCrop });
+    setStartState({ x: pageX, y: pageY, crop: currentCrop });
   };
 
   const handlePointerMove = (event: any) => {
     if (!dragging || !startState) return;
 
-    const dx = (event.nativeEvent.pageX - startState.x) / displayScale;
-    const dy = (event.nativeEvent.pageY - startState.y) / displayScale;
+    const pageX = event.pageX;
+    const pageY = event.pageY;
+    const dx = (pageX - startState.x) / displayScale;
+    const dy = (pageY - startState.y) / displayScale;
     const newCrop = { ...startState.crop };
 
     if (dragging === 'move') {
@@ -77,7 +81,7 @@ export default function ImageCropSelector({ uri, imageWidth, imageHeight, crop, 
       >
         <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
 
-        <View style={styles.cropAreaMask}>
+        <View style={styles.cropAreaMask} pointerEvents="none">
           <View style={[styles.darkOverlay, { width: cropX, height: displayHeight }]} />
           <View style={[styles.darkOverlay, { width: displayWidth - cropX - cropWidth, height: displayHeight, marginLeft: cropWidth }]} />
           <View style={[styles.darkOverlay, { width: displayWidth, height: cropY, position: 'absolute', top: 0 }]} />
@@ -86,7 +90,7 @@ export default function ImageCropSelector({ uri, imageWidth, imageHeight, crop, 
 
         <Pressable
           onStartShouldSetResponder={() => true}
-          onResponderGrant={(e) => handlePointerDown('move', e)}
+          onResponderGrant={(e) => handlePointerDown('move', e.nativeEvent)}
           onResponderMove={handlePointerMove}
           onResponderRelease={handlePointerUp}
           style={[
@@ -109,7 +113,7 @@ export default function ImageCropSelector({ uri, imageWidth, imageHeight, crop, 
 
         <Pressable
           onStartShouldSetResponder={() => true}
-          onResponderGrant={(e) => handlePointerDown('resize-nw', e)}
+          onResponderGrant={(e) => handlePointerDown('resize-nw', e.nativeEvent)}
           onResponderMove={handlePointerMove}
           onResponderRelease={handlePointerUp}
           style={[
@@ -125,7 +129,7 @@ export default function ImageCropSelector({ uri, imageWidth, imageHeight, crop, 
 
         <Pressable
           onStartShouldSetResponder={() => true}
-          onResponderGrant={(e) => handlePointerDown('resize-se', e)}
+          onResponderGrant={(e) => handlePointerDown('resize-se', e.nativeEvent)}
           onResponderMove={handlePointerMove}
           onResponderRelease={handlePointerUp}
           style={[
@@ -160,32 +164,29 @@ export default function ImageCropSelector({ uri, imageWidth, imageHeight, crop, 
 
 const styles = StyleSheet.create({
   container: {
-    alignItems: 'center',
     gap: 12,
-    paddingVertical: 12,
   },
   cropBox: {
     position: 'relative',
-    backgroundColor: '#000',
+    backgroundColor: '#1a1a1a',
     borderWidth: 1,
-    borderColor: '#666',
-  },
-  imageBorder: {
-    ...StyleSheet.absoluteFill,
-    borderWidth: 1,
-    borderColor: '#888',
+    borderColor: '#444',
   },
   cropAreaMask: {
     position: 'absolute',
-    pointerEvents: 'none',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   darkOverlay: {
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
   },
   cropFrame: {
     position: 'absolute',
     borderWidth: 2,
-    borderColor: '#4FC3F7',
+    borderColor: 'white',
+    borderStyle: 'solid',
   },
   gripperNW: {
     position: 'absolute',
@@ -199,8 +200,6 @@ const styles = StyleSheet.create({
   },
   resizeHandle: {
     position: 'absolute',
-    width: 24,
-    height: 24,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -209,17 +208,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   button: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     borderRadius: 6,
-    backgroundColor: '#666',
+    backgroundColor: '#333',
     justifyContent: 'center',
     alignItems: 'center',
   },
   buttonPrimary: {
-    backgroundColor: '#4FC3F7',
+    backgroundColor: '#007AFF',
   },
   buttonPressed: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
 });
