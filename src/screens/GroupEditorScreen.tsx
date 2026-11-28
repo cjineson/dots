@@ -268,6 +268,12 @@ export default function GroupEditorScreen({
               </Pressable>
             </View>
             {imagePanel === 'crop' && imageRatio && <View style={styles.cropPanel}>
+              <View style={styles.optionHeader}>
+                <Text style={styles.optionTitle}>Crop image</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close crop editor" onPress={() => setImagePanel(null)} style={styles.closeOptions}>
+                  <MaterialCommunityIcons name="close" size={22} color={theme.colors.text_primary} />
+                </Pressable>
+              </View>
               <ImageCropSelector 
                 imageWidth={imageRatio.ratio > 1 ? 1000 : 1000 / imageRatio.ratio}
                 imageHeight={imageRatio.ratio > 1 ? 1000 * imageRatio.ratio : 1000}

@@ -41,30 +41,55 @@ export default function GroupImage({ uri, width, height, alignment, tint, gradie
   const visibleHeight = effectiveRatio ? Math.min(layout.height, layout.width / effectiveRatio) : 0;
   const overlayStyle = { position: 'absolute' as const, left: 0, right: 0, top: (layout.height - visibleHeight) / 2, height: visibleHeight };
   
+  if (crop && ratio) {
+    const scaleFactor = layout.width / crop.width;
+    const imgWidth = layout.width / scaleFactor * ratio;
+    const imgHeight = layout.height / scaleFactor * (crop.height / crop.width);
+    
+    return (
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={accessibilityLabel}
+        style={groupImageDisplayStyle(width, height, alignment, effectiveRatio)}
+        onLayout={(event) => {
+          setLayout({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height });
+          onLayout?.(event);
+        }}
+      >
+        <View style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
+          <Image 
+            source={{ uri }}
+            style={{
+              width: (crop.width / crop.height) * layout.height / scaleFactor,
+              height: layout.height / scaleFactor,
+              marginLeft: -crop.x / scaleFactor,
+              marginTop: -crop.y / scaleFactor,
+            }}
+            resizeMode="contain"
+            accessible={false}
+          />
+        </View>
+        {visibleHeight > 0 && tint && <View pointerEvents="none" testID="group-image-tint"
+          style={[overlayStyle, { backgroundColor: GROUP_IMAGE_TINTS[tint] }]} />}
+        {visibleHeight > 0 && gradient && <LinearGradient pointerEvents="none" testID="group-image-gradient"
+          colors={GROUP_IMAGE_GRADIENTS[gradient]} style={overlayStyle} />}
+      </View>
+    );
+  }
+
   return (
     <View
       accessible
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel}
-      style={groupImageDisplayStyle(width, height, alignment, effectiveRatio)}
+      style={groupImageDisplayStyle(width, height, alignment, ratio)}
       onLayout={(event) => {
         setLayout({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height });
         onLayout?.(event);
       }}
     >
-      <Image 
-        source={{ uri }} 
-        style={crop ? {
-          width: '100%',
-          height: '100%',
-          resizeMode: 'cover',
-          position: 'absolute' as const,
-          left: -(crop.x / crop.width) * 100 + '%',
-          top: -(crop.y / crop.height) * 100 + '%',
-        } : { width: '100%', height: '100%' }}
-        resizeMode={crop ? 'cover' : 'contain'}
-        accessible={false} 
-      />
+      <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessible={false} />
       {visibleHeight > 0 && tint && <View pointerEvents="none" testID="group-image-tint"
         style={[overlayStyle, { backgroundColor: GROUP_IMAGE_TINTS[tint] }]} />}
       {visibleHeight > 0 && gradient && <LinearGradient pointerEvents="none" testID="group-image-gradient"
