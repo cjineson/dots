@@ -293,13 +293,11 @@ export default function SettingsScreen({
               ['contrast', 'contrast-circle', 'Contrast', 'High contrast'],
             ] as const).map(([panel, icon, label, accessibilityLabel]) => (
               <Pressable key={panel} accessibilityRole={panel === 'contrast' ? 'switch' : 'button'} accessibilityLabel={accessibilityLabel}
-                disabled={panel === 'colour' && !!settings.backgroundImage}
                 accessibilityState={panel === 'contrast'
                   ? { checked: settings.highContrast }
-                  : { expanded: appearancePanel === panel, disabled: panel === 'colour' && !!settings.backgroundImage }}
+                  : { expanded: appearancePanel === panel }}
                 aria-expanded={panel === 'contrast' ? undefined : appearancePanel === panel}
                 aria-checked={panel === 'contrast' ? settings.highContrast : undefined}
-                accessibilityHint={panel === 'colour' && settings.backgroundImage ? 'Remove the background image to change the background colour.' : undefined}
                 onPress={() => {
                   if (panel === 'contrast') {
                     setAppearancePanel(null);
@@ -311,7 +309,7 @@ export default function SettingsScreen({
                     setBackgroundDraft(backgroundDraftRef.current);
                   }
                   setAppearancePanel(appearancePanel === panel ? null : panel);
-                }} style={[styles.backgroundTool, panel === 'colour' && !!settings.backgroundImage && styles.backgroundToolDisabled]}>
+                }} style={styles.backgroundTool}>
                 <View style={[styles.backgroundToolIcon, (panel === 'contrast' ? settings.highContrast : appearancePanel === panel) && styles.backgroundToolSelected]}>
                   <MaterialCommunityIcons name={icon} size={22} color={theme.colors.on_accent} />
                 </View>
