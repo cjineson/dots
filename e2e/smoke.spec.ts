@@ -302,7 +302,7 @@ test('app background settings apply across screens and can be cleared', async ({
   await (await replacement).setFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: Buffer.from(portrait, 'base64') });
   await expect.poll(() => backgroundImage.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([600, 1200]);
   await expect(imageView.locator('div').first()).toHaveCSS('background-size', 'contain');
-  await expect(page.getByRole('button', { name: 'Choose app background colour' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Choose app background colour' })).toBeEnabled();
   await page.getByRole('button', { name: 'Make app background image larger' }).click();
   await expect(page.getByText('Image size: 110%')).toBeVisible();
   await expect(page.getByTestId('app-background-image').filter({ visible: true })).toHaveCSS('transform', 'matrix(1.1, 0, 0, 1.1, 0, 0)');
