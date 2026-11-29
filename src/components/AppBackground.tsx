@@ -44,10 +44,10 @@ export default function AppBackground({ colorOverride, positionOverride, blurOve
       }}
       style={[StyleSheet.absoluteFill, { overflow: 'hidden', backgroundColor: backgroundColor ?? theme.colors.background }]}>
       {backgroundImage && <>
-        <Image testID={preview ? 'app-background-preview-image' : 'app-background-image'} source={{ uri: backgroundImage }} resizeMode="cover"
+        <Image testID={preview ? 'app-background-preview-image' : 'app-background-image'} source={{ uri: backgroundImage }} resizeMode="contain"
           blurRadius={blur} style={imageStyle} />
         {darkness > 0 && <Image testID={preview ? 'app-background-preview-darkness' : 'app-background-darkness'}
-          source={{ uri: backgroundImage }} resizeMode="cover" blurRadius={blur} accessible={false}
+          source={{ uri: backgroundImage }} resizeMode="contain" blurRadius={blur} accessible={false}
           style={[...imageStyle, { tintColor: '#000000', opacity: darkness / 100 }]} />}
       </>}
       {backgroundGradient !== 'none' && <LinearGradient testID={preview ? 'app-background-preview-gradient' : 'app-background-gradient'} colors={GRADIENTS[backgroundGradient]} style={StyleSheet.absoluteFill} />}

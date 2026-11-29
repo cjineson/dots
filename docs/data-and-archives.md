@@ -25,7 +25,7 @@ Import matches existing setlists by name and group (and songs in `partial` setli
 
 Version 5 per-setlist fields (all optional): `location`, `latitude`, `longitude` (validated ranges), `notes`, `date`, `time`, group name. Version 6 adds a root `songs` array for standalone songs; setlist items remain ordered songs and breaks. Songs carry an optional artist, cue document, text size and tags. Earlier versions lack some of these fields. Older apps ignore the artist and may discard it when re-exporting. Add tests in `setlistArchive.test.ts` for any format change and keep v1 import working.
 
-Selective exports can include optional group descriptions, images, crop selections, display dimensions, alignment, background colour and image effects. They are restored for new groups, but importing into an existing group does not overwrite its details. Older app versions may ignore these fields, discard them when re-exporting, or reject newer filter and gradient options.
+Selective exports can include optional group descriptions, images, crop selections, display dimensions, alignment, background colour and image effects (including softness and darkness). They are restored for new groups, but importing into an existing group does not overwrite its details. Older app versions may ignore these fields, discard them when re-exporting, or reject newer filter and gradient options.
 
 ## Full-library snapshots
 

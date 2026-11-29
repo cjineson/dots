@@ -5,6 +5,10 @@ export const DEFAULT_GROUP_IMAGE_SIZE = 1024;
 export const DEFAULT_GROUP_IMAGE_HEIGHT = 150;
 export const MAX_GROUP_IMAGE_DISPLAY_SIZE = 2000;
 
+export function isGroupImageFilter(value: unknown, max: number): value is number | null | undefined {
+  return value == null || typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max;
+}
+
 export function isImageCrop(value: unknown): value is ImageCrop | null | undefined {
   if (value == null) return true;
   if (typeof value !== 'object' || Array.isArray(value)) return false;

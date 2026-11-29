@@ -19,6 +19,7 @@ import GroupImage from '../components/GroupImage';
 import ImageCropSelector from '../components/ImageCropSelector';
 import AppBackground from '../components/AppBackground';
 import BackgroundColourControls from '../components/BackgroundColourControls';
+import FontSizeZoomControl from '../components/FontSizeZoomControl';
 import { DEFAULT_GROUP_IMAGE_HEIGHT, MAX_GROUP_IMAGE_DISPLAY_SIZE, isGroupImageBackground } from '../lib/groupDetails';
 import { prepareEmbeddedImage } from '../lib/embeddedImage';
 import { useUnsavedChangesPrompt } from '../lib/useUnsavedChangesPrompt';
@@ -55,6 +56,8 @@ export default function GroupEditorScreen({
   const [imageTint, setImageTint] = useState<GroupImageTint | null>(group?.image_tint ?? null);
   const [imageGradient, setImageGradient] = useState<GroupImageGradient | null>(group?.image_gradient ?? null);
   const [imageBackground, setImageBackground] = useState(group?.image_background ?? '');
+  const [imageBlur, setImageBlur] = useState(group?.image_blur ?? 0);
+  const [imageDarkness, setImageDarkness] = useState(group?.image_darkness ?? 0);
   const [imagePanel, setImagePanel] = useState<'overlay' | 'background' | 'gradient' | 'crop' | null>(null);
   const [picking, setPicking] = useState(false);
   const backgroundValid = imageBackground === '' || isGroupImageBackground(imageBackground);
@@ -84,7 +87,7 @@ export default function GroupEditorScreen({
   };
 
   const { runSave } = useUnsavedChangesPrompt({
-    snapshot: JSON.stringify({ name, description, image, imageWidth, imageHeight, imageAlignment, imageTint, imageGradient, imageBackground, imageCrop }),
+    snapshot: JSON.stringify({ name, description, image, imageWidth, imageHeight, imageAlignment, imageTint, imageGradient, imageBackground, imageCrop, imageBlur, imageDarkness }),
     canSave: () => name.trim().length > 0 && !picking && backgroundValid,
     save: () => save(),
   });
@@ -94,7 +97,7 @@ export default function GroupEditorScreen({
       return;
     }
     runSave(
-      () => onSave(name, { description: description.trim() ? description : null, image, image_width: imageWidth, image_height: imageHeight, image_alignment: imageAlignment, image_tint: imageTint, image_gradient: imageGradient, image_background: imageBackground || null, image_crop: imageCrop }),
+      () => onSave(name, { description: description.trim() ? description : null, image, image_width: imageWidth, image_height: imageHeight, image_alignment: imageAlignment, image_tint: imageTint, image_gradient: imageGradient, image_background: imageBackground || null, image_crop: imageCrop, image_blur: imageBlur, image_darkness: imageDarkness }),
       (error) =>
         Alert.alert(
           group ? 'Save failed' : 'Create failed',
@@ -174,6 +177,7 @@ export default function GroupEditorScreen({
               setAvailableWidth(Math.max(1, Math.min(MAX_GROUP_IMAGE_DISPLAY_SIZE, Math.round(event.nativeEvent.layout.width - 24))))}>
               {image && <GroupImage uri={image} width={imageWidth}
                 height={imageHeight} alignment={imageAlignment} tint={imageTint} gradient={imageGradient} crop={imageCrop}
+                blur={imageBlur} darkness={imageDarkness}
                 accessibilityLabel="Group image preview" onDimensions={handleDimensions}
                 onLayout={(event) => setImageLayout(event.nativeEvent.layout)} />}
               {image && imageLayout && ratio && visibleWidth > 0 && visibleHeight > 0 && (
@@ -253,6 +257,8 @@ export default function GroupEditorScreen({
                   setImageTint(null);
                   setImageGradient(null);
                   setImageBackground('');
+                  setImageBlur(0);
+                  setImageDarkness(0);
                   setImagePanel(null);
                 }} style={[styles.toolbarButton, picking && styles.disabledButton]}>
                   {toolbarContent('image-remove', 'Remove', theme.colors.action_danger)}
@@ -287,7 +293,8 @@ export default function GroupEditorScreen({
                 <MaterialCommunityIcons name="close" size={22} color={theme.colors.text_primary} />
               </Pressable>
             </View>
-            {imagePanel === 'overlay' && <View style={styles.sizeChoices}>
+            {imagePanel === 'overlay' && <>
+            <View style={styles.sizeChoices}>
               {([['None', null], ['Warm', 'warm'], ['Cool', 'cool'], ['Rose', 'rose'], ['Violet', 'violet'], ['Green', 'green'], ['Sepia', 'sepia']] as const).map(([label, tint]) => (
                 <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: imageTint === tint }}
                   aria-checked={imageTint === tint} onPress={() => { setImageTint(tint); setImagePanel(null); }}
@@ -295,7 +302,18 @@ export default function GroupEditorScreen({
                   <Text style={styles.cancelText}>{label}</Text>
                 </Pressable>
               ))}
-            </View>}
+            </View>
+            <FontSizeZoomControl alwaysShowLabel label="Group image softness" value={imageBlur} min={0} max={15} step={1}
+              decreaseIcon="minus" increaseIcon="plus" decreaseLabel="Less group image softness" increaseLabel="More group image softness"
+              onValueChange={setImageBlur} />
+            <FontSizeZoomControl alwaysShowLabel label="Group image darkness" value={imageDarkness} min={0} max={100} step={10}
+              decreaseIcon="minus" increaseIcon="plus" decreaseLabel="Less group image darkness" increaseLabel="More group image darkness"
+              onValueChange={setImageDarkness} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Reset group image softness and darkness"
+              onPress={() => { setImageBlur(0); setImageDarkness(0); }} style={styles.sizeChoice}>
+              <Text style={styles.cancelText}>Reset softness and darkness</Text>
+            </Pressable>
+            </>}
             {imagePanel === 'gradient' && <View style={styles.sizeChoices}>
               {([['None', null], ['Dark bottom', 'dark'], ['Dark top', 'dark-top'], ['Light bottom', 'light'], ['Warm bottom', 'warm'], ['Cool bottom', 'cool']] as const).map(([label, gradient]) => (
                 <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: imageGradient === gradient }}

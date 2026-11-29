@@ -409,6 +409,87 @@ test('song editor inserts a tab at the selection', async ({ page }) => {
   await expect(cell).toBeFocused();
 });
 
+test('transparent PNG backgrounds retain alpha and fit in the preview', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await page.getByRole('button', { name: 'App background image options' }).click();
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 100;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#ff0000';
+    context.fillRect(300, 20, 200, 60);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose app background image' }).click();
+  await (await chooser).setFiles({ name: 'transparent.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+  const preview = page.getByTestId('app-background-preview-image');
+  await expect(preview.locator('div').first()).toHaveCSS('background-size', 'contain');
+  const rendered = preview.locator('img');
+  await expect.poll(() => rendered.evaluate((picture: HTMLImageElement) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = picture.naturalWidth;
+    canvas.height = picture.naturalHeight;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(picture, 0, 0);
+    return [context.getImageData(0, 0, 1, 1).data[3], context.getImageData(400, 50, 1, 1).data[3]];
+  })).toEqual([0, 255]);
+  await expect(page.getByTestId('app-background-image').filter({ visible: true }).locator('div').first()).toHaveCSS('background-size', 'contain');
+});
+
+test('group image softness and darkness preview and persist', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Create a group', exact: true }).click({ force: true });
+  await page.getByLabel('Group name').fill('Filtered group');
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 200;
+    canvas.height = 100;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = 'red';
+    context.fillRect(0, 0, 200, 100);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Load image' }).click();
+  await (await chooser).setFiles({ name: 'image.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+  await page.getByRole('button', { name: 'Colour overlay' }).click();
+  await page.getByRole('button', { name: 'More group image softness' }).click();
+  await page.getByRole('button', { name: 'More group image darkness' }).click();
+  const preview = page.getByLabel('Group image preview');
+  await expect(preview.getByTestId('group-image-content').locator('div').first()).toHaveCSS('filter', 'blur(1px)');
+  await expect(preview.getByTestId('group-image-darkness')).toHaveCSS('opacity', '0.1');
+  await page.getByRole('button', { name: 'Create group' }).click();
+  const dashboard = page.getByLabel('Filtered group group image');
+  await expect(dashboard.getByTestId('group-image-darkness')).toHaveCSS('opacity', '0.1');
+  await expect(dashboard.getByTestId('group-image-content').locator('div').first()).toHaveCSS('filter', 'blur(1px)');
+  await page.getByRole('button', { name: 'Edit Filtered group group' }).click();
+  await page.getByRole('button', { name: 'Colour overlay' }).click();
+  await expect(page.getByRole('button', { name: 'Less group image softness' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Less group image darkness' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Crop image' }).click();
+  const handle = page.getByLabel('Resize crop from bottom right');
+  await handle.scrollIntoViewIfNeeded();
+  const box = await handle.boundingBox();
+  if (!box) throw new Error('Crop handle is not visible');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2 - 20, { steps: 4 });
+  await page.mouse.up();
+  await expect(preview.getByTestId('group-image-crop-content').locator('div').first()).toHaveCSS('filter', 'blur(1px)');
+  await expect(preview.getByTestId('group-image-darkness')).toHaveCSS('opacity', '0.1');
+  await page.getByRole('button', { name: 'Done cropping' }).click();
+  await page.getByRole('button', { name: 'Colour overlay' }).click();
+  await page.getByRole('button', { name: 'Reset group image softness and darkness' }).click();
+  await expect(preview.getByTestId('group-image-darkness')).toHaveCount(0);
+  await expect(preview.getByTestId('group-image-crop-content').locator('div').first()).toHaveCSS('filter', 'none');
+  await page.getByRole('button', { name: 'Save group' }).click();
+  await expect(dashboard.getByTestId('group-image-darkness')).toHaveCount(0);
+});
+
 test('group image crop responds to touch and survives saving', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto('/');
@@ -440,6 +521,19 @@ test('group image crop responds to touch and survives saving', async ({ page }) 
   expect(withinToolbar).toBe(true);
   const handle = page.getByLabel('Resize crop from bottom right');
   await handle.scrollIntoViewIfNeeded();
+  const frame = page.getByTestId('crop-selection');
+  const topHandle = page.getByLabel('Resize crop from top left');
+  const assertHandlesAligned = async () => {
+    const selection = await frame.boundingBox();
+    const top = await topHandle.boundingBox();
+    const bottom = await handle.boundingBox();
+    if (!selection || !top || !bottom) throw new Error('Crop controls are not visible');
+    expect(top.x + top.width / 2).toBeCloseTo(selection.x, 0);
+    expect(top.y + top.height / 2).toBeCloseTo(selection.y, 0);
+    expect(bottom.x + bottom.width / 2).toBeCloseTo(selection.x + selection.width, 0);
+    expect(bottom.y + bottom.height / 2).toBeCloseTo(selection.y + selection.height, 0);
+  };
+  await assertHandlesAligned();
   const box = await handle.boundingBox();
   if (!box) throw new Error('Crop handle is not visible');
   const touch = await page.context().newCDPSession(page);
@@ -449,8 +543,8 @@ test('group image crop responds to touch and survives saving', async ({ page }) 
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 120, y: y - 30 }] });
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await touch.detach();
-  const frame = page.getByTestId('crop-selection');
   await expect.poll(async () => (await frame.boundingBox())!.width).toBeLessThan(200);
+  await assertHandlesAligned();
   const cropWidth = (await frame.boundingBox())!.width;
   const frameBox = await frame.boundingBox();
   if (!frameBox) throw new Error('Crop selection is not visible');
@@ -474,6 +568,28 @@ test('group image crop responds to touch and survives saving', async ({ page }) 
   await expect.poll(async () => (await frame.boundingBox())!.width).toBeCloseTo(cropWidth, 0);
   await page.getByRole('button', { name: 'Reset crop' }).click();
   await expect.poll(async () => (await frame.boundingBox())!.width).toBeCloseTo(300, 0);
+  await assertHandlesAligned();
+  const fullHandle = await handle.boundingBox();
+  if (!fullHandle) throw new Error('Crop handle is not visible');
+  await page.mouse.move(fullHandle.x + fullHandle.width / 2, fullHandle.y + fullHandle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(fullHandle.x + fullHandle.width / 2, fullHandle.y + fullHandle.height / 2 - 120, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await frame.boundingBox())!.height).toBeLessThan(40);
+  await assertHandlesAligned();
+  const expectNoVerticalGap = async (label: string) => {
+    const image = page.getByLabel(label);
+    await expect.poll(async () => {
+      const bounds = await image.boundingBox();
+      const content = await image.getByTestId('group-image-crop-viewport').boundingBox();
+      if (!bounds || !content) return false;
+      return Math.abs(bounds.y - content.y) < 1 && Math.abs(bounds.height - content.height) < 1;
+    }).toBe(true);
+  };
+  await expectNoVerticalGap('Group image preview');
+  await page.getByRole('button', { name: 'Done cropping' }).click();
+  await page.getByRole('button', { name: 'Save group' }).click();
+  await expectNoVerticalGap('Crop test group image');
 });
 
 test('group images are optimized and display dimensions can be adjusted', async ({ page }) => {
