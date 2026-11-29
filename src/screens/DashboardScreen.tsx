@@ -536,7 +536,23 @@ export default function DashboardScreen({
     onExpansionStateChange({ ...expansionState, expandedSetlists });
   };
 
+  const scrollToHeader = (key: string) => {
+    // Wait for the expanded or collapsed rows to lay out before measuring.
+    setTimeout(() => {
+      const target = targetRefs.current[key];
+      const content = contentRef.current;
+      if (target && content) {
+        target.measureLayout(
+          content,
+          (_x, y) => scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }),
+          () => undefined,
+        );
+      }
+    }, 100);
+  };
+
   const toggleGroup = (groupId: string) => {
+    scrollToHeader(`group-header:${groupId}`);
     const collapsedGroups = { ...expansionState.collapsedGroups };
     if (collapsedGroups[groupId]) {
       delete collapsedGroups[groupId];
@@ -986,6 +1002,7 @@ export default function DashboardScreen({
               return (
                 <Pressable
                   key={entry.key}
+                  ref={(node) => { targetRefs.current[`group-header:${group.id}`] = node; }}
                   onPress={() => toggleGroup(group.id)}
                   style={styles.groupBranch}
                 >
@@ -1068,6 +1085,7 @@ export default function DashboardScreen({
           })}
           {topLevelSongs.length > 0 && (
             <Pressable
+              ref={(node) => { targetRefs.current[`group-header:${STANDALONE_SOURCE}`] = node; }}
               onPress={() => toggleGroup(STANDALONE_SOURCE)}
               style={styles.songsSection}
             >
