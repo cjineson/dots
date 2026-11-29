@@ -1,14 +1,14 @@
 import { flattenCueDocument, parseCueDocument, validateCueDocument } from './cueDocument';
 import { clampTagSize, MAX_FONT_SIZE, MIN_FONT_SIZE } from './fontSize';
 import { validateSongTags } from './songTags';
-import { isGroupImage, isGroupImageAlignment, isGroupImageBackground, isGroupImageDisplaySize, isGroupImageGradient, isGroupImageTint, isImageCrop } from './groupDetails';
+import { isGroupImage, isGroupImageAlignment, isGroupImageBackground, isGroupImageDisplaySize, isGroupImageGradient, isGroupImageTint, isGroupImageFilter, isImageCrop } from './groupDetails';
 import type { GroupImageAlignment, GroupImageGradient, GroupImageTint, ImageCrop } from '../types';
 import type { DashboardExpansionState } from '../types';
 import { DEFAULT_SETTINGS, parseSettings, settingStorageKey } from './settings';
 import type { AppSettings } from './settings';
 import type { ThemePreference } from '../themeContext';
 
-export type SnapshotGroup = { id: string; name: string; order_index: number; description?: string | null; image?: string | null; image_width?: number | null; image_height?: number | null; image_alignment?: GroupImageAlignment | null; image_tint?: GroupImageTint | null; image_gradient?: GroupImageGradient | null; image_background?: string | null; image_crop?: ImageCrop | null };
+export type SnapshotGroup = { id: string; name: string; order_index: number; description?: string | null; image?: string | null; image_width?: number | null; image_height?: number | null; image_alignment?: GroupImageAlignment | null; image_tint?: GroupImageTint | null; image_gradient?: GroupImageGradient | null; image_background?: string | null; image_crop?: ImageCrop | null; image_blur?: number | null; image_darkness?: number | null };
 export type SnapshotSong = {
   id: string;
   title: string;
@@ -137,7 +137,8 @@ export function parseLibrarySnapshot(json: string): LibrarySnapshot {
         group.image !== undefined && group.image !== null && !isGroupImage(group.image) ||
         !isGroupImageDisplaySize(group.image_width) || !isGroupImageDisplaySize(group.image_height) ||
         !isGroupImageAlignment(group.image_alignment) || !isGroupImageTint(group.image_tint) || !isGroupImageGradient(group.image_gradient) || !isGroupImageBackground(group.image_background) ||
-        !isImageCrop(group.image_crop) || group.image_crop != null && !group.image) {
+        !isImageCrop(group.image_crop) || group.image_crop != null && !group.image ||
+        !isGroupImageFilter(group.image_blur, 15) || !isGroupImageFilter(group.image_darkness, 100)) {
       throw new Error('The snapshot contains an invalid or duplicate group.');
     }
     groupIds.add(group.id);
@@ -294,6 +295,8 @@ function inheritGroupDetails(local: SnapshotGroup[], incoming: SnapshotGroup[]):
       ...(group.image_gradient === undefined && current.image_gradient !== undefined ? { image_gradient: current.image_gradient } : {}),
       ...(group.image_background === undefined && current.image_background !== undefined ? { image_background: current.image_background } : {}),
       ...(group.image_crop === undefined && (group.image === undefined || group.image === current.image) && current.image_crop !== undefined ? { image_crop: current.image_crop } : {}),
+      ...(group.image_blur === undefined && current.image_blur !== undefined ? { image_blur: current.image_blur } : {}),
+      ...(group.image_darkness === undefined && current.image_darkness !== undefined ? { image_darkness: current.image_darkness } : {}),
     };
   });
 }

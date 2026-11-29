@@ -107,6 +107,7 @@ function GroupDetails({ group, collapsed, styles }: {
         {group.image && <View style={styles.groupImageContainer}>
           <GroupImage uri={group.image} width={group.image_width} height={group.image_height}
             alignment={group.image_alignment} tint={group.image_tint} gradient={group.image_gradient} crop={group.image_crop}
+            blur={group.image_blur} darkness={group.image_darkness}
             accessibilityLabel={`${group.name} group image`} onDimensions={handleDimensions} />
         </View>}
         {!collapsed && group.description && <Text style={[styles.groupDescription, group.image && group.image_background ? { color: groupImageBackgroundTextColor(group.image_background) } : null]}>{group.description}</Text>}

@@ -13,7 +13,7 @@ import type {
 import { parseCueDocument, validateCueDocument } from './cueDocument';
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from './fontSize';
 import { parseStoredSongTags, validateSongTags } from './songTags';
-import { isGroupImage, isGroupImageAlignment, isGroupImageBackground, isGroupImageDisplaySize, isGroupImageGradient, isGroupImageTint, isImageCrop } from './groupDetails';
+import { isGroupImage, isGroupImageAlignment, isGroupImageBackground, isGroupImageDisplaySize, isGroupImageGradient, isGroupImageTint, isGroupImageFilter, isImageCrop } from './groupDetails';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -47,8 +47,8 @@ export function createSetlistArchive(
     // Importers use this to keep the cues they already have instead of blanking them.
     ...(includeCues ? {} : { cues: false as const }),
     groups: groups.map(({ name }) => name),
-    ...(groups.some((group) => group.description || group.image || group.image_width != null || group.image_height != null || group.image_alignment != null || group.image_tint != null || group.image_gradient != null || group.image_background != null) ? {
-      groupDetails: groups.filter((group) => group.description || group.image || group.image_width != null || group.image_height != null || group.image_alignment != null || group.image_tint != null || group.image_gradient != null || group.image_background != null).map((group) => ({
+    ...(groups.some((group) => group.description || group.image || group.image_width != null || group.image_height != null || group.image_alignment != null || group.image_tint != null || group.image_gradient != null || group.image_background != null || group.image_blur != null || group.image_darkness != null) ? {
+      groupDetails: groups.filter((group) => group.description || group.image || group.image_width != null || group.image_height != null || group.image_alignment != null || group.image_tint != null || group.image_gradient != null || group.image_background != null || group.image_blur != null || group.image_darkness != null).map((group) => ({
         name: group.name, description: group.description ?? null, image: group.image ?? null,
         ...(group.image_width != null ? { image_width: group.image_width } : {}),
         ...(group.image_height != null ? { image_height: group.image_height } : {}),
@@ -57,6 +57,8 @@ export function createSetlistArchive(
         ...(group.image_gradient != null ? { image_gradient: group.image_gradient } : {}),
         ...(group.image_background != null ? { image_background: group.image_background } : {}),
         ...(group.image_crop != null ? { image_crop: group.image_crop } : {}),
+        ...(group.image_blur != null ? { image_blur: group.image_blur } : {}),
+        ...(group.image_darkness != null ? { image_darkness: group.image_darkness } : {}),
       })),
     } : {}),
     songs: songs.map((song) => exportSong(song, includeCues)),
@@ -220,7 +222,8 @@ export function parseSetlistArchive(json: string): ImportedLibrary {
           !isGroupImageDisplaySize(details.image_width) || !isGroupImageDisplaySize(details.image_height) ||
           !isGroupImageAlignment(details.image_alignment) || !isGroupImageTint(details.image_tint) ||
           !isGroupImageGradient(details.image_gradient) || !isGroupImageBackground(details.image_background) ||
-          !isImageCrop(details.image_crop) || details.image_crop != null && !details.image) {
+          !isImageCrop(details.image_crop) || details.image_crop != null && !details.image ||
+          !isGroupImageFilter(details.image_blur, 15) || !isGroupImageFilter(details.image_darkness, 100)) {
         throw new Error('The Dots export has invalid group details.');
       }
       seen.add(normalizedName);
@@ -231,7 +234,9 @@ export function parseSetlistArchive(json: string): ImportedLibrary {
         ...(details.image_tint != null ? { image_tint: details.image_tint } : {}),
         ...(details.image_gradient != null ? { image_gradient: details.image_gradient } : {}),
         ...(details.image_background != null ? { image_background: details.image_background } : {}),
-        ...(details.image_crop != null ? { image_crop: details.image_crop } : {}) };
+        ...(details.image_crop != null ? { image_crop: details.image_crop } : {}),
+        ...(details.image_blur != null ? { image_blur: details.image_blur } : {}),
+        ...(details.image_darkness != null ? { image_darkness: details.image_darkness } : {}) };
     });
   }
 
