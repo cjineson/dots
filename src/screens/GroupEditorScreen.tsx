@@ -206,7 +206,13 @@ export default function GroupEditorScreen({
                   <MaterialCommunityIcons name="crosshairs" size={24} color={theme.colors.accent_highlight} />
                 </View>
               )}
-              <View testID="group-image-toolbar" style={styles.imageToolbar}>
+              <ScrollView
+                testID="group-image-toolbar"
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.imageToolbar}
+                contentContainerStyle={styles.imageToolbarContent}
+              >
                 <Pressable accessibilityRole="button" accessibilityLabel="Load image"
                   accessibilityHint="Choose an image to add or replace the current image."
                   disabled={picking} onPress={() => void chooseImage()} style={[styles.toolbarButton, picking && styles.disabledButton]}>
@@ -233,7 +239,7 @@ export default function GroupEditorScreen({
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel="Background colour" accessibilityState={{ expanded: imagePanel === 'background' }} aria-expanded={imagePanel === 'background'}
                   onPress={() => toggleImagePanel('background')} style={styles.toolbarButton}>
-                  {toolbarContent('format-color-fill', 'Background', theme.colors.action_extra, imagePanel === 'background')}
+                  {toolbarContent('format-color-fill', 'Fill', theme.colors.action_extra, imagePanel === 'background')}
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel="Image gradient" accessibilityState={{ expanded: imagePanel === 'gradient' }} aria-expanded={imagePanel === 'gradient'}
                   onPress={() => toggleImagePanel('gradient')}
@@ -268,7 +274,7 @@ export default function GroupEditorScreen({
                   {toolbarContent('restore', 'Reset', theme.colors.action_edit)}
                 </Pressable>
                 </>}
-              </View>
+              </ScrollView>
             </View>
           {image && imagePanel === 'crop' && originalRatio && <View style={styles.optionPanel}>
             <View style={styles.optionHeader}>
@@ -410,15 +416,21 @@ const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackg
     position: 'absolute',
   },
   imageToolbar: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-    maxWidth: '100%',
-    gap: 4,
+    width: '100%',
+    flexGrow: 0,
+    flexShrink: 0,
     marginTop: 8,
-    padding: 4,
     borderRadius: 10,
     backgroundColor: backgroundSurfaceColor(theme.colors.surface, background),
+  },
+  imageToolbarContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexGrow: 1,
+    flexWrap: 'nowrap',
+    gap: 4,
+    padding: 4,
   },
   toolbarButton: {
     width: 54,
