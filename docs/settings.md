@@ -32,9 +32,10 @@ for snapshot choices and backup limitations.
 
 The background colour, image and gradient can be combined behind app screens. They are
 softened with the selected palette for readability. The **Appearance** toolbar groups
-theme, palette, contrast, background colour, gradient and image controls; only one
-options panel opens at a time. Drag the image preview or use its arrows to position the
-background; use +/− to resize it, Fill to centre it and fill the screen, and Reset
+theme, palette, contrast, background colour (Fill), gradient and image controls; only one
+options panel opens at a time. Scroll the toolbar horizontally on narrower screens. Drag
+the image preview or use its arrows to position the background; use +/− to resize it,
+the image's Fill control to centre it and fill the screen, and Reset
 to centre it at 100%. Open Filters for the softness and darkness sliders; the preview
 updates as you adjust them. Filling may crop the image. Remove the image
 to change the background colour. Colour changes preview and save as you choose them.
