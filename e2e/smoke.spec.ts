@@ -40,6 +40,22 @@ test('appearance toolbar keeps options mutually exclusive', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Light theme' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('appearance toolbar keeps Fill and all controls on one row on narrow screens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  const toolbar = page.getByTestId('appearance-toolbar');
+  const controls = toolbar.locator('[role="button"], [role="switch"]');
+  await expect(controls).toHaveCount(6);
+  await expect(page.getByRole('button', { name: 'Choose app background colour' }).getByText('Fill', { exact: true })).toBeVisible();
+  const positions = await controls.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top));
+  expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(1);
+  await page.getByRole('switch', { name: 'High contrast' }).click();
+  await expect(page.getByRole('switch', { name: 'High contrast' })).toBeChecked();
+  await page.getByRole('button', { name: 'Choose app background colour' }).click();
+  await expect(page.getByLabel('App background colour hex')).toBeVisible();
+});
+
 test('wide background images can be enlarged beyond 200% to fill the screen', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Settings' }).click();
