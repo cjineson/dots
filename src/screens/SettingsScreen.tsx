@@ -283,12 +283,13 @@ export default function SettingsScreen({
         positionOverride={backgroundPositionDraft ?? undefined} blurOverride={backgroundBlurDraft ?? undefined} darknessOverride={backgroundDarknessDraft ?? undefined} />
       <ScrollView contentContainerStyle={styles.content} scrollEnabled={!adjustingBackground} keyboardShouldPersistTaps="handled">
         <Text style={styles.sectionTitle}>Appearance</Text>
-          <View testID="appearance-toolbar" style={styles.backgroundToolbar}>
+          <ScrollView testID="appearance-toolbar" horizontal showsHorizontalScrollIndicator={false}
+            style={styles.appearanceToolbar} contentContainerStyle={styles.appearanceToolbarContent}>
             {([
               ['theme', 'theme-light-dark', 'Theme', 'Theme options'],
               ['palette', 'palette', 'Palette', 'Colour palette options'],
               ['image', 'image', 'Image', 'App background image options'],
-              ['colour', 'format-color-fill', 'Background', 'Choose app background colour'],
+              ['colour', 'format-color-fill', 'Fill', 'Choose app background colour'],
               ['gradient', 'gradient-vertical', 'Gradient', 'App background gradient options'],
               ['contrast', 'contrast-circle', 'Contrast', 'High contrast'],
             ] as const).map(([panel, icon, label, accessibilityLabel]) => (
@@ -316,7 +317,7 @@ export default function SettingsScreen({
                 <Text style={styles.backgroundToolLabel}>{label}</Text>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
           {settings.backgroundImage && <Text style={styles.hint}>Remove the background image to change its background colour.</Text>}
           {appearancePanel === 'theme' && <View style={styles.backgroundOptions}>
             <Text style={styles.label}>Theme</Text>
@@ -677,6 +678,8 @@ const createStyles = (theme: AppTheme, background: AppSettings) =>
       backgroundColor: theme.colors.surface,
     },
     backgroundToolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, maxWidth: '100%' },
+    appearanceToolbar: { flexGrow: 0, flexShrink: 0, maxWidth: '100%' },
+    appearanceToolbarContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexGrow: 1, gap: 2 },
     backgroundTool: { width: 60, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 2 },
     backgroundToolDisabled: { opacity: 0.4 },
     backgroundToolIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.action_extra, borderWidth: 2, borderColor: 'transparent' },
