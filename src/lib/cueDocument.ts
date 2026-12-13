@@ -1,4 +1,4 @@
-import type { CueBlock, CueBlockStyle, CueDocument, CueTextColor, TagColor } from '../types';
+import type { CueBlock, CueBlockStyle, CueDocument, CueTableBlock, CueTextAlignment, CueTextBlock, CueTextColor, TagColor } from '../types';
 
 export const CUE_COLORS: CueTextColor[] = ['#FFFFFF', '#FFCC00', '#4FC3F7', '#FF8A80'];
 
@@ -23,9 +23,13 @@ const GENERATED_SECTION_LABELS = new Set([
   'lyrics / cues',
 ]);
 
-export function getVisibleCueBlocks(document: CueDocument): CueBlock[] {
-  const visibleBlocks: CueBlock[] = [];
-  let generatedColumns: string[] = [];
+export type VisibleCueBlock = CueTextBlock | (CueTableBlock & {
+  cellAlignments?: (CueTextAlignment | undefined)[];
+});
+
+export function getVisibleCueBlocks(document: CueDocument): VisibleCueBlock[] {
+  const visibleBlocks: VisibleCueBlock[] = [];
+  let generatedColumns: CueTextBlock[] = [];
   let generatedColumnId: string | undefined;
 
   const flushGeneratedColumns = () => {
@@ -33,10 +37,19 @@ export function getVisibleCueBlocks(document: CueDocument): CueBlock[] {
       visibleBlocks.push({
         id: `performance-columns-${generatedColumnId}`,
         type: 'table',
-        rows: [generatedColumns],
+        rows: [generatedColumns.map((column) => column.text)],
+        ...(generatedColumns.some((column) => column.alignment)
+          ? { cellAlignments: generatedColumns.map((column) => column.alignment) }
+          : {}),
       });
     } else if (generatedColumns.length === 1) {
-      visibleBlocks.push({ id: `performance-value-${generatedColumnId}`, type: 'text', text: generatedColumns[0] });
+      const column = generatedColumns[0];
+      visibleBlocks.push({
+        id: `performance-value-${generatedColumnId}`,
+        type: 'text',
+        text: column.text,
+        ...(column.alignment ? { alignment: column.alignment } : {}),
+      });
     }
     generatedColumns = [];
     generatedColumnId = undefined;
@@ -51,7 +64,7 @@ export function getVisibleCueBlocks(document: CueDocument): CueBlock[] {
       nextBlock?.type === 'text'
     ) {
       generatedColumnId ??= block.id;
-      generatedColumns.push(nextBlock.text);
+      generatedColumns.push(nextBlock);
       index += 1;
       continue;
     }
@@ -80,6 +93,7 @@ function isCueTextColor(value: unknown): value is CueTextColor {
 function validateStyle(value: Record<string, unknown>, blockIndex: number): CueBlockStyle {
   const fontSize = value.font_size;
   const color = value.color;
+  const alignment = value.alignment;
   if (
     fontSize !== undefined &&
     (typeof fontSize !== 'number' || fontSize < 10 || fontSize > 64)
@@ -91,9 +105,14 @@ function validateStyle(value: Record<string, unknown>, blockIndex: number): CueB
     throw new Error(`Cue block ${blockIndex + 1} has an invalid text color.`);
   }
 
+  if (alignment !== undefined && alignment !== 'left' && alignment !== 'center' && alignment !== 'right') {
+    throw new Error(`Cue block ${blockIndex + 1} has an invalid alignment.`);
+  }
+
   return {
     ...(typeof fontSize === 'number' ? { font_size: fontSize } : {}),
     ...(isCueTextColor(color) ? { color } : {}),
+    ...(alignment !== undefined ? { alignment } : {}),
   };
 }
 

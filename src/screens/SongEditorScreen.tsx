@@ -271,6 +271,26 @@ export default function SongEditorScreen({
       >
         <Text style={styles.fontSizeValue}>Tab</Text>
       </Pressable>
+      {(['left', 'center', 'right'] as const).map((alignment) => (
+        <Pressable
+          key={alignment}
+          accessibilityRole="radio"
+          accessibilityLabel={`Align block ${alignment === 'center' ? 'centre' : alignment}`}
+          accessibilityState={{ checked: (block.alignment ?? 'center') === alignment }}
+          aria-checked={(block.alignment ?? 'center') === alignment}
+          onPress={() => updateBlock(block.id, (current) => ({ ...current, alignment }))}
+          style={[
+            styles.styleButton,
+            (block.alignment ?? 'center') === alignment && styles.selectedAlignment,
+          ]}
+        >
+          <MaterialCommunityIcons
+            name={alignment === 'left' ? 'format-align-left' : alignment === 'right' ? 'format-align-right' : 'format-align-center'}
+            size={20}
+            color={theme.colors.text_primary}
+          />
+        </Pressable>
+      ))}
     </View>
   );
 
@@ -766,6 +786,11 @@ const createStyles = (theme: AppTheme, background: ReturnType<typeof useAppBackg
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  selectedAlignment: {
+    borderWidth: 1,
+    borderColor: theme.colors.text_primary,
+    borderRadius: 6,
   },
   fontSizeValue: {
     color: theme.colors.text_secondary,

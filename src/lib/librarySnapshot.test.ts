@@ -110,6 +110,17 @@ test('snapshot preserves grouped standalone songs and shared song references', (
   assert.throws(() => parseLibrarySnapshot(JSON.stringify(invalid)), /invalid song/);
 });
 
+test('snapshot round trips preserve cue alignment', () => {
+  const snapshot = library();
+  snapshot.songs[0].cue_document = JSON.stringify({
+    version: 1,
+    blocks: [{ id: 'cue', type: 'text', text: 'C G', alignment: 'right' }],
+  });
+  assert.equal(parseLibrarySnapshot(JSON.stringify(snapshot)).songs[0].cue_document, snapshot.songs[0].cue_document);
+  let nextId = 0;
+  assert.equal(copyLibrarySnapshot(library(), snapshot, () => `new-id-${++nextId}`).snapshot.songs[2].cue_document, snapshot.songs[0].cue_document);
+});
+
 test('merge requires choices and retains additions and items on either side', () => {
   const local = library();
   const incoming = library();

@@ -101,6 +101,20 @@ test('tab characters survive standalone song archive round trips', () => {
   assert.deepEqual(imported.songs?.[0].cue_document, cueDocument);
 });
 
+test('cue alignment survives selective archive round trips', () => {
+  const cueDocument = {
+    version: 1 as const,
+    blocks: [
+      { id: 'text', type: 'text' as const, text: 'Words', alignment: 'left' as const },
+      { id: 'table', type: 'table' as const, rows: [['C', 'G']], alignment: 'right' as const },
+    ],
+  };
+  const archive = createSetlistArchive([], [], [{
+    id: 'song', title: 'Song', notes_raw_text: 'Words\nC | G', cue_document: JSON.stringify(cueDocument),
+  }]);
+  assert.deepEqual(parseSetlistArchive(JSON.stringify(archive)).songs?.[0].cue_document, cueDocument);
+});
+
 test('createSetlistArchive writes the current format and cue document', () => {
   const archive = createSetlistArchive(setlists, [
     { id: 'group-1', name: 'The Band', order_index: 0 },

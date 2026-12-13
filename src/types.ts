@@ -63,9 +63,12 @@ export type SetlistItem =
   | { kind: 'song'; song: Song }
   | { kind: 'break'; id: string; duration_minutes?: number };
 
+export type CueTextAlignment = 'left' | 'center' | 'right';
+
 export type CueBlockStyle = {
   font_size?: number;
   color?: CueTextColor;
+  alignment?: CueTextAlignment;
 };
 
 export type CueTextColor = '#FFFFFF' | '#FFCC00' | '#4FC3F7' | '#FF8A80';
