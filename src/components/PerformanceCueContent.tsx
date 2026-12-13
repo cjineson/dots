@@ -3,11 +3,11 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useTheme } from '../themeContext';
 import { undoAutoPeriod } from '../lib/autoPeriod';
+import type { VisibleCueBlock } from '../lib/cueDocument';
 import type { AppTheme } from '../theme';
-import type { CueBlock } from '../types';
 
 type PerformanceCueContentProps = {
-  blocks: CueBlock[];
+  blocks: VisibleCueBlock[];
   fontScale?: number;
   editable?: boolean;
   onTextChange?: (blockId: string, text: string) => void;
@@ -59,18 +59,18 @@ export default function PerformanceCueContent({
                         autoCorrect={false}
                         spellCheck={false}
                         autoCapitalize="none"
-                        textAlign="center"
+                        textAlign={block.cellAlignments?.[columnIndex] ?? block.alignment ?? 'center'}
                         textAlignVertical="center"
                         style={[
                           styles.performanceTableCell,
                           styles.editableCueInput,
-                          { color, fontSize },
+                          { color, fontSize, textAlign: block.cellAlignments?.[columnIndex] ?? block.alignment ?? 'center' },
                         ]}
                       />
                     ) : (
                       <Text
                         key={`${block.id}-cell-${rowIndex}-${columnIndex}`}
-                        style={[styles.performanceTableCell, { color, fontSize }]}
+                        style={[styles.performanceTableCell, { color, fontSize, textAlign: block.cellAlignments?.[columnIndex] ?? block.alignment ?? 'center' }]}
                       >
                         {cell}
                       </Text>
@@ -88,6 +88,7 @@ export default function PerformanceCueContent({
           {
             color,
             fontSize,
+            textAlign: block.alignment ?? 'center',
             marginBottom: block.type === 'section' ? 12 : 4,
           },
         ];
@@ -102,7 +103,7 @@ export default function PerformanceCueContent({
             autoCorrect={false}
             spellCheck={false}
             autoCapitalize="none"
-            textAlign="center"
+            textAlign={block.alignment ?? 'center'}
             textAlignVertical="center"
             style={[textStyle, styles.editableCueInput]}
           />

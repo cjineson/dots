@@ -25,6 +25,7 @@ import {
   updateCueTableCell,
   updateCueTextBlock,
 } from '../lib/cueDocument';
+import type { VisibleCueBlock } from '../lib/cueDocument';
 import {
   clampFontSize,
   DEFAULT_TAG_SIZE,
@@ -48,7 +49,7 @@ import {
 } from '../lib/settings';
 import type { AppSettings } from '../lib/settings';
 import { resolveSongFontSize } from '../lib/fontSize';
-import type { CueBlock, CueDocument, SetlistItem, Song } from '../types';
+import type { CueDocument, SetlistItem, Song } from '../types';
 
 const AUTO_SCROLL_TICK_MS = 50;
 
@@ -315,7 +316,7 @@ export default function FlowScreen({
     }
   };
 
-  const renderBlock = (block: CueBlock, songId: string) => {
+  const renderBlock = (block: VisibleCueBlock, songId: string) => {
     const fontSize = block.font_size ?? theme.typography.box_text_size;
     const color =
       !block.color || block.color === '#FFFFFF' ? theme.colors.text_primary : block.color;
@@ -334,14 +335,14 @@ export default function FlowScreen({
                       updateTableCueCell(songId, block.id, rowIndex, columnIndex, value)
                     }
                     multiline
-                    textAlign="center"
+                    textAlign={block.cellAlignments?.[columnIndex] ?? block.alignment ?? 'center'}
                     textAlignVertical="center"
-                    style={[styles.tableCell, styles.editableCueInput, { color, fontSize }]}
+                    style={[styles.tableCell, styles.editableCueInput, { color, fontSize, textAlign: block.cellAlignments?.[columnIndex] ?? block.alignment ?? 'center' }]}
                   />
                 ) : (
                   <Text
                     key={`${block.id}-cell-${rowIndex}-${columnIndex}`}
-                    style={[styles.tableCell, { color, fontSize }]}
+                    style={[styles.tableCell, { color, fontSize, textAlign: block.cellAlignments?.[columnIndex] ?? block.alignment ?? 'center' }]}
                   >
                     {cell}
                   </Text>
@@ -360,13 +361,13 @@ export default function FlowScreen({
         value={block.text}
         onChangeText={(text) => updateTextCue(songId, block.id, text)}
         multiline
-        textAlign="center"
+        textAlign={block.alignment ?? 'center'}
         textAlignVertical="center"
         style={[
           styles.cueText,
           block.type === 'section' && styles.sectionText,
           styles.editableCueInput,
-          { color, fontSize },
+          { color, fontSize, textAlign: block.alignment ?? 'center' },
         ]}
       />
     ) : (
@@ -375,7 +376,7 @@ export default function FlowScreen({
         style={[
           styles.cueText,
           block.type === 'section' && styles.sectionText,
-          { color, fontSize },
+          { color, fontSize, textAlign: block.alignment ?? 'center' },
         ]}
       >
         {block.text}

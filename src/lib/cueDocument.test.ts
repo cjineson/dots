@@ -60,6 +60,48 @@ test('cue documents preserve section styles and table rows through serialization
   assert.equal(flattenCueDocument(document), 'Chords\nVerse | Chorus\nC | G');
 });
 
+test('block alignments round-trip and missing alignment retains the centred default', () => {
+  const document = {
+    version: 1 as const,
+    blocks: [
+      { id: 'text', type: 'text' as const, text: 'Lyrics', alignment: 'left' as const },
+      { id: 'heading', type: 'section' as const, text: 'Bridge', alignment: 'right' as const },
+      { id: 'table', type: 'table' as const, rows: [['C', 'G']], alignment: 'center' as const },
+      { id: 'legacy', type: 'text' as const, text: 'Older cue' },
+    ],
+  };
+  assert.deepEqual(parseCueDocument(serializeCueDocument(document)), document);
+  assert.equal(parseCueDocument(serializeCueDocument(document)).blocks[3].alignment ?? 'center', 'center');
+  assert.throws(
+    () => parseCueDocument(JSON.stringify({ version: 1, blocks: [{ id: 'cue', type: 'text', text: 'X', alignment: 'justify' }] })),
+    /invalid alignment/,
+  );
+});
+
+test('generated legacy columns retain individual cue alignments', () => {
+  const document = {
+    version: 1 as const,
+    blocks: [
+      { id: 'key-label', type: 'section' as const, text: 'Key / capo' },
+      { id: 'key-value', type: 'text' as const, text: 'C', alignment: 'left' as const },
+      { id: 'chord-label', type: 'section' as const, text: 'Chords' },
+      { id: 'chord-value', type: 'text' as const, text: 'C G', alignment: 'right' as const },
+    ],
+  };
+  assert.deepEqual(getVisibleCueBlocks(document), [{
+    id: 'performance-columns-key-label',
+    type: 'table',
+    rows: [['C', 'C G']],
+    cellAlignments: ['left', 'right'],
+  }]);
+  assert.deepEqual(getVisibleCueBlocks({ ...document, blocks: document.blocks.slice(0, 2) }), [{
+    id: 'performance-value-key-label',
+    type: 'text',
+    text: 'C',
+    alignment: 'left',
+  }]);
+});
+
 test('inline cue updates preserve unrelated blocks, styles, and table cells', () => {
   const document = {
     version: 1 as const,

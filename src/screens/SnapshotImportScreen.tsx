@@ -30,7 +30,7 @@ function describe(record: SnapshotConflict['local'], library: LibrarySnapshot): 
   if ('notes_raw_text' in record) {
     const tags = parseStoredSongTags(record.tags).map((tag) => `${tag.label} (${tag.color})`).join(', ') || 'None';
     const cue = record.cue_document ? parseCueDocument(record.cue_document).blocks.map((block) => {
-      const style = [block.color && `colour ${block.color}`, block.font_size && `size ${block.font_size}`].filter(Boolean).join(', ');
+      const style = [block.color && `colour ${block.color}`, block.font_size && `size ${block.font_size}`, block.alignment && `alignment ${block.alignment}`].filter(Boolean).join(', ');
       const text = block.type === 'table' ? block.rows.map((row) => row.join(' | ')).join('\n') : block.text;
       return `${block.type}${style ? ` (${style})` : ''}:\n${text}`;
     }).join('\n\n') : 'None';
